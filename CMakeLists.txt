@@ -31,7 +31,7 @@ set(PLUGIN_MANUFACTURER_CODE "Rmlb")
 set(PLUGIN_CODE "Pstr")
 
 # The capsule this plugin builds: its folder, with the fixed file names Parameters.h, Capsule.h,
-# midi-map.json, ui/capsule.js and tests/ (source/capsules/example/Capsule.h). The only line to
+# midi-map.json, ui/ and tests/ (source/capsules/example/Capsule.h). The only line to
 # change for another capsule.
 set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/capsules/example")
 
@@ -127,24 +127,12 @@ target_include_directories(SharedCode INTERFACE "${CAPSULE_DIR}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/midi/MidiMap.cmake")
 plugin_midi_map(SharedCode "${CAPSULE_DIR}/midi-map.json" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-# Adds a BinaryData target for embedding assets into the binary
-juce_add_binary_data(PluginUI
-    HEADER_NAME PluginUI.h
-    NAMESPACE PluginUI
-    SOURCES
-        source/ui/index.html
-        source/ui/style.css
-        source/ui/app.js
-        source/ui/rotary.js
-        source/ui/value-entry.js
-        source/ui/plugin-text.js
-        source/ui/local-state.js
-        source/ui/midi.js
-        source/ui/knob.png
-        # The capsule's controls
-        "${CAPSULE_DIR}/ui/capsule.js"
-        JUCE/modules/juce_gui_extra/native/typescript/webview-interop/dist/index.js)
-set_target_properties(PluginUI PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+# The page in the plugin's window: the framework's files, and the capsule's whole ui/ folder.
+include("${CMAKE_CURRENT_SOURCE_DIR}/source/ui/PageFiles.cmake")
+plugin_page_files(PluginUI PluginUI "${CMAKE_CURRENT_SOURCE_DIR}/source/ui"
+    JUCE/modules/juce_gui_extra/native/typescript/webview-interop/dist/index.js)
+plugin_check_own_page("${CAPSULE_DIR}/ui")
+plugin_page_files(CapsulePage CapsulePage "${CAPSULE_DIR}/ui")
 
 # MacOS only: Cleans up folder and target organization on Xcode.
 pamplejuce_xcode_prettify()
@@ -176,6 +164,7 @@ target_compile_definitions(SharedCode
 target_link_libraries(SharedCode
     INTERFACE
     PluginUI
+    CapsulePage
     melatonin_inspector
     juce_audio_utils
     juce_audio_processors
@@ -203,6 +192,9 @@ pamplejuce_add_tests()
 # The capsule's own tests (CAPSULE_DIR/tests/*.cpp), in the same Tests executable.
 file(GLOB_RECURSE CapsuleTests CONFIGURE_DEPENDS "${CAPSULE_DIR}/tests/*.cpp")
 target_sources(Tests PRIVATE ${CapsuleTests})
+# A page with folders, images and fonts, for tests/PageFiles.cpp.
+plugin_page_files(TestPage TestPage "${CMAKE_CURRENT_SOURCE_DIR}/tests/page")
+target_link_libraries(Tests PRIVATE TestPage)
 
 # On Linux, juce_add_plugin gives the plugin its WebKit/GTK headers and the embedded
 # subprocess helper (NEEDS_WEB_BROWSER); the test executable compiles the same
@@ -227,10 +219,11 @@ if (PLUGIN_VST3_PROBE)
     target_link_libraries(Vst3ThreadProbe PRIVATE juce::juce_audio_processors juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 endif ()
 
-# The WebView knob's JavaScript test runs under ctest when Node is available (it is on CI).
+# The page's JavaScript tests run under ctest when Node is available (it is on CI).
 find_program(NODE_EXECUTABLE node)
 if (NODE_EXECUTABLE)
     add_test(NAME RotaryControlJS COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/tests/RotaryControl.test.mjs")
+    add_test(NAME PageLinkJS COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_SOURCE_DIR}/tests/PageLink.test.mjs")
 endif()
 
 # Output some config for CI (like our PRODUCT_NAME)

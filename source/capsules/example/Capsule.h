@@ -9,7 +9,9 @@
 //   Parameters.h    capsule::param::floats, stepped, bools: its parameters, in host order
 //   Capsule.h       capsule::Settings and capsule::Capsule (below)
 //   midi-map.json   the default MIDI CC map, one entry per parameter
-//   ui/capsule.js   export function build (panel, data): its controls
+//   ui/             its page. Either capsule.js alone, export function build (panel, data): its
+//                   controls on the framework's page; or index.html: a page all its own. Images
+//                   and fonts go beside it, in any folders (docs/ARCHITECTURE.md, UI)
 //   tests/*.cpp     its own tests (optional), built into Tests
 //
 // The example capsule: Output Gain, ramped, nothing else. At 0 dB it passes audio through.

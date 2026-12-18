@@ -9,10 +9,10 @@ parameter's range and default is in [CONTROLS.md](CONTROLS.md) (generated).
 `source/capsules/<name>/` holds everything specific to one plugin, in files with the same names
 in every capsule, all in namespace `capsule`: its parameter lists (`Parameters.h`), its DSP
 (`Capsule.h`: a `Capsule` class with `read`, `prepare` and `process`), its default MIDI map
-(`midi-map.json`), its controls (`ui/capsule.js`) and its own tests (`tests/`). Everything else
+(`midi-map.json`), its page or its controls, with its images and fonts (`ui/`), and its own tests (`tests/`). Everything else
 in `source/` is the framework. `CAPSULE_DIR` in CMakeLists.txt picks the capsule: it is on the
 include path, so the framework includes `<Capsule.h>` and `<Parameters.h>` by name, and CMake
-builds only that capsule's sources, UI file, map and tests. There is one capsule, `example`.
+builds only that capsule's sources, `ui/` folder, map and tests. There is one capsule, `example`.
 
 ## Signal path
 
@@ -52,14 +52,46 @@ audio thread, and `takeLearned` on a 10 ms message-thread timer.
 
 ## UI
 
-`PluginEditor` is a `WebBrowserComponent` serving the files in `source/ui/` from binary data
-(`PluginUI`), plus the capsule's `ui/capsule.js`, which `app.js` calls to build the controls.
-Each float parameter gets a `WebSliderRelay` and a rotary knob (`rotary.js`);
-each bool parameter gets a `WebToggleButtonRelay` (the page draws none yet). Parameter values
+`PluginEditor` is a `WebBrowserComponent` serving pages from binary data. The build embeds every
+file in the capsule's `ui/` folder with its path (`source/ui/PageFiles.cmake`), and
+`source/PageFiles.h` finds them by address. A capsule's page comes in one of two forms:
+
+| `ui/` holds | The page is |
+|---|---|
+| `index.html` | That file, whole: any HTML, any number of controls. Nothing of the framework's is on it |
+| `capsule.js`, no `index.html` | The framework's (`source/ui/index.html`), where `app.js` calls `capsule.js` to build the controls |
+
+Either way, `ui/images/dial.png` is at `./images/dial.png` on the page and fonts work the same.
+The framework's own files are always at `./plugin/` (so `ui/plugin/` is not allowed); without an
+`index.html` they are at `./` too, after the capsule's.
+
+### A page of its own
+
+The page loads `<script type="module" src="./plugin/plugin.js"></script>` in its `<head>` (the
+configure stops if it doesn't). From `DOMContentLoaded` on it has `window.plugin`:
+
+- `plugin.link(id, control, element)` keeps a control and parameter `id` at the same value.
+  `control` is any object with `getNormalisedValue()`, `setNormalisedValue(0..1)` and
+  `valueChangedEvent.addListener(fn)`; `element` is what to right-click for MIDI learn (it
+  needs a CSS position, for the badge).
+- `plugin.tag(id, element)` changes which parameter an element stands for.
+- `plugin.text(id)` gives the plugin's readout and its reading of typed text.
+- `plugin.parameters` (every id) and `plugin.productName`.
+
+The rules are in `page-link.js`: the plugin's value wins when the window opens, a change on
+either side goes to the other without echoing, and changes made while the mouse button is down
+are one gesture. Opened in a browser as a mock-up, the same file finds no `plugin.js` and
+`window.plugin` is undefined, so it runs alone. `plugin.js` also sets up MIDI learn (with its
+styles, `midi.css`) and the frame handshake. The page scales itself to the window.
+
+### Every page
+
+Each float parameter gets a `WebSliderRelay` (the framework's page gives it a rotary knob, `rotary.js`);
+each bool parameter gets a `WebToggleButtonRelay` (the framework's page draws none). Parameter values
 reach the page through `WebParameterSync`, at most once a frame per control, and the next
 frame waits for the page's `pluginFrameHandled`. MIDI learn is native functions (`midiLearn`,
-`midiCancelLearn`, `midiForget`, `midiForgetAll`, `midiState`) called from `midi.js`. The page
-is drawn at the capsule's size (`capsule::editorWidth` and `editorHeight` in `Capsule.h`; 360 x 280
+`midiCancelLearn`, `midiForget`, `midiForgetAll`, `midiState`) called from `midi.js`. The
+framework's page is drawn at the capsule's size (`capsule::editorWidth` and `editorHeight` in `Capsule.h`; 360 x 280
 for the example), the window opens at that size, and it scales and resizes at that aspect ratio.
 
 ## Typed values

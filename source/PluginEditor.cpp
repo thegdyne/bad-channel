@@ -1,29 +1,21 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "PageFiles.h"
+#include "CapsulePage.h"
+#include "CapsulePagePaths.h"
 #include "PluginUI.h"
+#include "PluginUIPaths.h"
 
 namespace
 {
-std::optional<juce::WebBrowserComponent::Resource> loadResource (const juce::String& path)
+std::optional<juce::WebBrowserComponent::Resource> loadResource (const juce::String& address)
 {
-    const auto name = path == "/" ? juce::String ("index.html") : path.fromFirstOccurrenceOf ("/", false, false);
-    for (int i = 0; i < PluginUI::namedResourceListSize; ++i)
-    {
-        if (name != PluginUI::originalFilenames[i])
-            continue;
-
-        int size = 0;
-        const auto* data = reinterpret_cast<const std::byte*> (
-            PluginUI::getNamedResource (PluginUI::namedResourceList[i], size));
-        const auto* mime = name.endsWith (".html")  ? "text/html"
-                        : name.endsWith (".css")   ? "text/css"
-                        : name.endsWith (".png")   ? "image/png"
-                        : name.endsWith (".woff2") ? "font/woff2"
-                                                   : "text/javascript";
-        return juce::WebBrowserComponent::Resource { { data, data + size }, mime };
-    }
-
-    return std::nullopt;
+    static constexpr page::Folder capsulePage { CapsulePage::paths, CapsulePage::namedResourceList, CapsulePage::getNamedResource };
+    static constexpr page::Folder framework { PluginUI::paths, PluginUI::namedResourceList, PluginUI::getNamedResource };
+    const auto file = page::find (address, capsulePage, framework);
+    if (!file)
+        return std::nullopt;
+    return juce::WebBrowserComponent::Resource { file->bytes(), file->mime };
 }
 }
 
@@ -34,7 +26,7 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                        .withNativeIntegrationEnabled()
                        .withKeepPageLoadedWhenBrowserIsHidden()
                        .withResourceProvider (loadResource)
-                       // The page's heading: PRODUCT_NAME from CMakeLists.txt.
+                       // The page's title: PRODUCT_NAME from CMakeLists.txt.
                        .withInitialisationData ("productName", juce::String (JucePlugin_Name))
                        // MIDI learn (midi.js): arm, cancel, forget, and what is mapped where.
                        .withNativeFunction ("midiLearn",

@@ -1,0 +1,46 @@
+/* MIDI learn (midi.js): the armed control pulses; mapped ones wear their CC. plugin.js loads
+   this on every page, so each colour and font has a default for a page without the framework's
+   style.css. The badge sits in its control's top right corner: the control needs a position. */
+[data-midi-learning="true"] { outline: 2px solid #9fd8ff; outline-offset: 4px; border-radius: 10px; animation: midi-learn 1s ease-in-out infinite; }
+@keyframes midi-learn { 50% { outline-color: rgba(159, 216, 255, .15); } }
+.midi-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 3;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(11, 21, 16, .85);
+  color: #9fd8ff;
+  font: 600 9px/1.3 var(--sans, system-ui, sans-serif);
+  letter-spacing: .06em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.midi-badge[data-learning="true"] { color: var(--glass, #0b1510); background: #9fd8ff; }
+.midi-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--rule, rgba(239, 228, 196, .25));
+  border-radius: 6px;
+  background: #1a120b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
+  font: 600 12px/1 var(--sans, system-ui, sans-serif);
+  letter-spacing: .04em;
+  color: var(--cream, #efe4c4);
+}
+.midi-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.midi-menu button:hover, .midi-menu button:focus-visible { outline: none; background: rgba(255, 207, 122, .16); }
+.midi-menu-hint { padding: 6px 10px 4px; color: var(--cream-dim, rgba(239, 228, 196, .62)); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }

@@ -3,6 +3,13 @@
 The starter's releases: each heading is a tag, `starter-<version>`, on the merged `main`.
 `VERSION` is not the starter's version; it belongs to the plugin built from it.
 
+## Unreleased
+
+- UI: a capsule can supply its own whole page, `ui/index.html`, with images and fonts in any
+  folders. `plugin.js` links its controls to the parameters (`window.plugin.link`), and the same
+  file still opens in a browser as a mock-up. Capsules with only `ui/capsule.js` work as before.
+- UI: right-clicking a control opens the MIDI menu without also moving it.
+
 ## 0.2.0
 
 - Typed values: every knob shows its value in its unit ("340 ms", "1.20 s", "12.0 kHz",

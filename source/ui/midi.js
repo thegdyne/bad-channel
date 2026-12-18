@@ -13,7 +13,9 @@ const forget = getNativeFunction("midiForget");
 const forgetAll = getNativeFunction("midiForgetAll");
 const readState = getNativeFunction("midiState");
 
-export function setUpMidiLearn() {
+// nameOf (id), if given, is the parameter's name for the top of the menu; without it, or when it
+// has none, the name comes from the control's own text.
+export function setUpMidiLearn(nameOf = () => "") {
   let state = { learning: "", mappings: {}, defaults: {} };
   let menu = null;
 
@@ -107,7 +109,8 @@ export function setUpMidiLearn() {
     }
     const items = [];
     if (id) {
-      const name = (control.querySelector("label")?.textContent
+      const name = (nameOf(id)
+        || control.querySelector("label")?.textContent
         || control.querySelector("[role=radiogroup]")?.getAttribute("aria-label")
         || control.querySelector("button")?.textContent)?.trim();
       if (name) items.push({ hint: name });
@@ -123,9 +126,9 @@ export function setUpMidiLearn() {
     else closeMenu();
   });
 
-  // Ctrl-click opens the menu; it mustn't also turn a knob or press a button.
+  // Right-click and Ctrl-click open the menu; they mustn't also turn a knob or press a button.
   document.addEventListener("pointerdown", event => {
-    if (event.ctrlKey && event.button === 0) event.stopPropagation();
+    if (event.button === 2 || (event.ctrlKey && event.button === 0)) event.stopPropagation();
     if (menu && !menu.contains(event.target)) closeMenu();
   }, { capture: true });
 

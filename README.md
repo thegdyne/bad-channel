@@ -41,7 +41,9 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    - `Capsule.h`: `Settings`, `read` and your DSP in `prepare` and `process`.
    - `midi-map.json`: one entry per parameter (`"cc": null` for no default CC). The build stops if one is
      missing or extra.
-   - `ui/capsule.js`: the controls.
+   - `ui/`: the page. Put your own `index.html` there, with its images and fonts in any folders,
+     or keep `capsule.js` to draw controls on the framework's page
+     ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), UI).
    - `tests/`: your DSP's tests. The framework tests use your first knob and its CC, so they
      need no changes.
 5. Build, test and validate (below), then regenerate `docs/CONTROLS.md`:
