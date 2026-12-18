@@ -5,8 +5,9 @@ in each host. What the plugin does with MIDI is specified in [SPEC.md](SPEC.md) 
 
 ## The default CC map
 
-The plugin listens to MIDI CC on all 16 channels. Every control has a default CC, listed in the
-capsule's `midi-map.json` (`source/capsules/<name>/midi-map.json`). Only CC messages are used;
+The plugin listens to MIDI CC on all 16 channels. Default CCs are listed in the capsule's
+`midi-map.json` (`source/capsules/<name>/midi-map.json`); a control with `"cc": null` there has
+none, and is mapped with MIDI learn. Only CC messages are used;
 notes do nothing.
 For on/off controls use momentary buttons (127 on press, 0 on release): a toggle-mode button
 flips a toggle only every second press.

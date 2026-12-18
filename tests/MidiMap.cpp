@@ -95,7 +95,7 @@ TEST_CASE ("MIDI map: every host parameter has exactly one entry, and every entr
         const auto id = entry["id"].toString().toStdString();
         INFO (id);
         CHECK (host.contains (id));
-        CHECK (static_cast<int> (entry["cc"]) == ccOf (id.c_str()));
+        CHECK ((entry["cc"].isVoid() ? -1 : static_cast<int> (entry["cc"])) == ccOf (id.c_str()));
     }
     CHECK (list->size() == static_cast<int> (std::size (midimap::entries)));
 }
@@ -105,6 +105,8 @@ TEST_CASE ("MIDI map: no CC is used twice, and every CC is 0-127", "[midi][midim
     std::set<int> seen;
     for (const auto& e : midimap::entries)
     {
+        if (e.cc == -1)
+            continue;   // no default CC: MIDI learn only
         INFO (e.id << " CC " << e.cc);
         CHECK (e.cc >= 0);
         CHECK (e.cc <= 127);

@@ -33,7 +33,8 @@ re-enable, ramps from the last gain it rendered.)
 `params/Params.h` has the parameter types; the capsule declares every host parameter in three
 lists (floats, stepped, bools), in host order. The processor builds its parameter layout, its
 state validation and the values it hands the capsule's `read` from those lists, and
-`params/MidiMap.h` checks them against the capsule's `midi-map.json` at compile time.
+`params/MidiMap.h` checks them against the capsule's `midi-map.json` at compile time. A capsule can have up to
+512 parameters (`MidiLearn::maxControls`); `"cc": null` in the map means no default CC.
 
 ## State
 

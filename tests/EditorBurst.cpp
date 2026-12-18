@@ -78,7 +78,8 @@ TEST_CASE ("Editor: a MIDI flood with the window open never stalls the message t
     std::thread audio ([&] {
         std::vector<int> knobs;
         for (const auto& entry : midimap::entries)
-            knobs.push_back (entry.cc);
+            if (entry.cc >= 0)
+                knobs.push_back (entry.cc);
         juce::AudioBuffer<float> buffer (2, 64);
         int step = 0;
         const auto end = Clock::now() + std::chrono::seconds (floodSeconds);

@@ -426,3 +426,35 @@ TEST_CASE ("MIDI learn engine: a learned CC is taken over on its channel; the de
     e.cc (16, 14, 0);
     CHECK (e[0] == Catch::Approx (0.0f));
 }
+
+TEST_CASE ("MIDI learn engine: controls past the first 64 learn, share a CC and keep their defaults", "[midi][engine]")
+{
+    engine::MidiLearn learn ([] {
+        std::vector<engine::MidiControl> controls (200);
+        controls[150].defaultCc = 70;
+        return controls;
+    }());
+    std::vector<float> values (200, 0.0f);
+    const auto cc = [&] (int controller, int v) {
+        learn.handle (0, controller, v,
+                      [&] (int target) { return values[static_cast<std::size_t> (target)]; },
+                      [&] (int target, float value) { values[static_cast<std::size_t> (target)] = value; });
+    };
+    // The same bit in different words: 1, 65, 129 and 193.
+    for (const auto target : { 1, 65, 129, 193 })
+        learn.learn (engine::midiSlot (0, 30), target);
+    cc (30, 127);
+    for (int i = 0; i < 200; ++i)
+    {
+        INFO (i);
+        CHECK (values[static_cast<std::size_t> (i)] == Catch::Approx (i % 64 == 1 ? 1.0f : 0.0f));
+    }
+    cc (70, 127);
+    CHECK (values[150] == Catch::Approx (1.0f));
+    learn.learn (engine::midiSlot (0, 31), 150);
+    cc (70, 0);   // the default is off while a mapping is learned
+    CHECK (values[150] == Catch::Approx (1.0f));
+    learn.forget (150);
+    cc (70, 0);
+    CHECK (values[150] == Catch::Approx (0.0f));
+}

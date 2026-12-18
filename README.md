@@ -39,7 +39,8 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    `CAPSULE_DIR` is built. Then change what is inside it:
    - `Parameters.h`: your parameters, in the `floats`, `stepped` and `bools` lists.
    - `Capsule.h`: `Settings`, `read` and your DSP in `prepare` and `process`.
-   - `midi-map.json`: one entry per parameter. The build stops if one is missing or extra.
+   - `midi-map.json`: one entry per parameter (`"cc": null` for no default CC). The build stops if one is
+     missing or extra.
    - `ui/capsule.js`: the controls.
    - `tests/`: your DSP's tests. The framework tests use your first knob and its CC, so they
      need no changes.

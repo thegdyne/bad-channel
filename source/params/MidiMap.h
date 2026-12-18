@@ -35,7 +35,7 @@ enum class MapReaction
 struct Entry
 {
     const char* id;
-    int cc;
+    int cc;        // -1: no default CC, MIDI learn only
     MapKind kind;
     int options;   // positions, for a choice
     MapValues values;
@@ -82,14 +82,14 @@ namespace check
     {
         for (std::size_t i = 0; i < std::size (entries); ++i)
             for (std::size_t j = i + 1; j < std::size (entries); ++j)
-                if (entries[i].cc == entries[j].cc || std::string_view (entries[i].id) == entries[j].id)
+                if ((entries[i].cc >= 0 && entries[i].cc == entries[j].cc) || std::string_view (entries[i].id) == entries[j].id)
                     return false;
         return true;
     }
     constexpr bool inRange()
     {
         for (const auto& e : entries)
-            if (e.cc < 0 || e.cc > 127)
+            if (e.cc < -1 || e.cc > 127)
                 return false;
         return true;
     }

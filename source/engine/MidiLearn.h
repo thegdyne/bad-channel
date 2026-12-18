@@ -66,9 +66,10 @@ struct MidiControl
 class MidiLearn
 {
 public:
-    // Controls are bits in a 64-bit mask. The plugin checks its count at compile time against
-    // this (static_assert next to midiTargets in PluginProcessor.cpp).
-    static constexpr std::size_t maxControls = 64;
+    // Controls are bits in a mask of 64-bit words. The plugin checks its count at compile time
+    // against this (static_assert next to midiTargets in PluginProcessor.cpp); for more, add words.
+    static constexpr std::size_t maskWords = 8;
+    static constexpr std::size_t maxControls = 64 * maskWords;
 
     struct Mapping
     {
@@ -204,24 +205,31 @@ public:
 
         // A learned CC moves only its learned controls; otherwise the default map, on every
         // channel, for a control with nothing learned.
-        auto mask = learnedMask[static_cast<std::size_t> (slot)].load (std::memory_order_acquire);
-        if (mask == 0)
-            if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
-                target >= 0 && (learnedTargets.load (std::memory_order_acquire) & bit (target)) == 0)
-                mask = bit (target);
-        while (mask != 0)
+        auto anyLearned = false;
+        for (std::size_t word = 0; word < maskWords; ++word)
         {
-            const auto target = std::countr_zero (mask);
-            mask &= mask - 1;
-            move (target, v, before, current, set);
+            auto mask = learnedMask[static_cast<std::size_t> (slot)][word].load (std::memory_order_acquire);
+            anyLearned = anyLearned || mask != 0;
+            while (mask != 0)
+            {
+                const auto target = static_cast<int> (word * 64) + std::countr_zero (mask);
+                mask &= mask - 1;
+                move (target, v, before, current, set);
+            }
         }
+        if (anyLearned)
+            return;
+        if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
+            target >= 0 && (learnedTargets[wordOf (target)].load (std::memory_order_acquire) & bit (target)) == 0)
+            move (target, v, before, current, set);
     }
 
 private:
     static constexpr int notArmed = -1;
     static constexpr int waitingForCc = -2;
 
-    static constexpr std::uint64_t bit (int target) noexcept { return std::uint64_t { 1 } << target; }
+    static constexpr std::uint64_t bit (int target) noexcept { return std::uint64_t { 1 } << (target % 64); }
+    static constexpr std::size_t wordOf (int target) noexcept { return static_cast<std::size_t> (target) / 64; }
 
     void learnLocked (int slot, int target)
     {
@@ -233,16 +241,18 @@ private:
     // Writes the mapping list into the audio thread's masks.
     void publishLocked()
     {
-        std::array<std::uint64_t, midiSlots> masks {};
-        std::uint64_t controls = 0;
+        std::vector<std::array<std::uint64_t, maskWords>> masks (midiSlots);
+        std::array<std::uint64_t, maskWords> controls {};
         for (const auto& m : mappings)
         {
-            masks[static_cast<std::size_t> (m.slot)] |= bit (m.target);
-            controls |= bit (m.target);
+            masks[static_cast<std::size_t> (m.slot)][wordOf (m.target)] |= bit (m.target);
+            controls[wordOf (m.target)] |= bit (m.target);
         }
         for (std::size_t i = 0; i < masks.size(); ++i)
-            learnedMask[i].store (masks[i], std::memory_order_release);
-        learnedTargets.store (controls, std::memory_order_release);
+            for (std::size_t word = 0; word < maskWords; ++word)
+                learnedMask[i][word].store (masks[i][word], std::memory_order_release);
+        for (std::size_t word = 0; word < maskWords; ++word)
+            learnedTargets[word].store (controls[word], std::memory_order_release);
     }
 
     // 0..1 for a CC value, by zone (MidiControl::zoneTops): the edge between zones k and k+1
@@ -319,8 +329,8 @@ private:
     std::array<int, midiControllers> defaultTarget {};
 
     // Shared, lock-free.
-    std::array<std::atomic<std::uint64_t>, midiSlots> learnedMask {};
-    std::atomic<std::uint64_t> learnedTargets { 0 };
+    std::array<std::array<std::atomic<std::uint64_t>, maskWords>, midiSlots> learnedMask {};
+    std::array<std::atomic<std::uint64_t>, maskWords> learnedTargets {};
     std::atomic<int> armedSlot { notArmed };   // notArmed, waitingForCc, or the CC caught
 
     // Audio thread only: each CC's last value, to tell a button press from a turn.
