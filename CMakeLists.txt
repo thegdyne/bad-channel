@@ -22,12 +22,12 @@ include(JUCEDefaults)
 set(PROJECT_NAME "Pamplejuce")
 # What DAWs display, and the bundle file names (Plugin Starter.vst3).
 set(PRODUCT_NAME "Plugin Starter")
-set(COMPANY_NAME "Peculiar Instruments")
+set(COMPANY_NAME "Rumination Lab")
 # Also the CLAP id.
-set(BUNDLE_ID "com.peculiarinstruments.pluginstarter")
+set(BUNDLE_ID "com.ruminationlab.pluginstarter")
 # Four characters each. The manufacturer code is the company's, the same for every plugin.
 # The plugin code must differ from every other plugin of the company's (Time Looper is TmLp).
-set(PLUGIN_MANUFACTURER_CODE "Pcul")
+set(PLUGIN_MANUFACTURER_CODE "Rmlb")
 set(PLUGIN_CODE "Pstr")
 
 # The capsule this plugin builds: its folder, with the fixed file names Parameters.h, Capsule.h,

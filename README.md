@@ -1,6 +1,6 @@
 # Plugin Starter
 
-The starting point for a new Peculiar Instruments plugin: a JUCE plugin (AU, AUv3, VST3, CLAP
+The starting point for a new Rumination Lab plugin: a JUCE plugin (AU, AUv3, VST3, CLAP
 and Standalone; AU and AUv3 on macOS only) that passes audio through with one parameter, Output
 Gain. It has a WebView UI with one knob, MIDI learn, and a default MIDI CC map that is checked
 at build time. It was cut from Time Looper 1.0.0 and is built on the [Pamplejuce](https://github.com/sudara/pamplejuce)
@@ -55,10 +55,10 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
 | Identifier | Starter value | File | Line or key |
 |---|---|---|---|
 | Product name (shown in DAWs, bundle and package names, UI heading) | `Plugin Starter` | `CMakeLists.txt` | line 24, `set(PRODUCT_NAME ...)` |
-| Bundle ID (also the CLAP id) | `com.peculiarinstruments.pluginstarter` | `CMakeLists.txt` | line 27, `set(BUNDLE_ID ...)` |
-| Plugin code (4 characters, unique within Pcul) | `Pstr` | `CMakeLists.txt` | line 31, `set(PLUGIN_CODE ...)` |
-| Manufacturer code | `Pcul` (keep) | `CMakeLists.txt` | line 30, `set(PLUGIN_MANUFACTURER_CODE ...)` |
-| Company | `Peculiar Instruments` (keep) | `CMakeLists.txt` | line 25, `set(COMPANY_NAME ...)` |
+| Bundle ID (also the CLAP id) | `com.ruminationlab.pluginstarter` | `CMakeLists.txt` | line 27, `set(BUNDLE_ID ...)` |
+| Plugin code (4 characters, unique within Rmlb) | `Pstr` | `CMakeLists.txt` | line 31, `set(PLUGIN_CODE ...)` |
+| Manufacturer code | `Rmlb` (keep) | `CMakeLists.txt` | line 30, `set(PLUGIN_MANUFACTURER_CODE ...)` |
+| Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 25, `set(COMPANY_NAME ...)` |
 | AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 90, `AU_MAIN_TYPE` |
 | Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 36, `set(CAPSULE_DIR ...)` |
 | Release repo (for `install-mac.sh`) | `OWNER/REPO` placeholder | `scripts/install-mac.sh` | line 16, `RELEASE_REPO` |
@@ -86,7 +86,7 @@ cmake --build Builds --config Release
 ctest --test-dir Builds --output-on-failure
 pluginval --strictness-level 10 --validate "Builds/Pamplejuce_artefacts/Release/VST3/Plugin Starter.vst3"
 scripts/build-local.sh
-auval -strict -v aumf Pstr Pcul
+auval -strict -v aumf Pstr Rmlb
 ```
 
 `scripts/build-local.sh` builds the AU and VST3, installs them in `~/Library/Audio/Plug-Ins` and
