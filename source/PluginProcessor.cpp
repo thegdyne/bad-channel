@@ -56,8 +56,8 @@ bool isValidState (const juce::XmlElement& xml)
             return false;
 
         const auto id = child->getStringAttribute ("id");
-        const auto* match = std::find_if (parameterBounds.begin(), parameterBounds.end(),
-                                          [&] (const auto& bounds) { return id == bounds.id; });
+        const auto match = std::find_if (parameterBounds.begin(), parameterBounds.end(),
+                                         [&] (const auto& bounds) { return id == bounds.id; });
         if (match == parameterBounds.end())
             continue;
 

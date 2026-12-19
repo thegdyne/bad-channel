@@ -112,6 +112,18 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
         }
     }
 
+#if JUCE_WINDOWS
+    // The default backend (IE) can't show the page. WebView2's default data folder is next to the
+    // host's program, which usually can't be written to, so it gets its own under %LOCALAPPDATA%.
+    const auto webViewData = juce::File::getSpecialLocation (juce::File::windowsLocalAppData)
+                                 .getChildFile (JucePlugin_Manufacturer)
+                                 .getChildFile (JucePlugin_Name)
+                                 .getChildFile ("WebView2");
+    webViewData.createDirectory();
+    options = options.withBackend (juce::WebBrowserComponent::Options::Backend::webview2)
+                  .withWinWebView2Options (juce::WebBrowserComponent::Options::WinWebView2 {}.withUserDataFolder (webViewData));
+#endif
+
     browser = std::make_unique<juce::WebBrowserComponent> (options);
     addAndMakeVisible (*browser);
 

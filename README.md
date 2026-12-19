@@ -71,7 +71,7 @@ People's projects depend on these, so they stay as released:
 | Plugin code (4 characters, unique within Rmlb) | `Pstr` | `CMakeLists.txt` | line 33, `set(PLUGIN_CODE ...)` |
 | Manufacturer code | `Rmlb` (keep) | `CMakeLists.txt` | line 32, `set(PLUGIN_MANUFACTURER_CODE ...)` |
 | Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 27, `set(COMPANY_NAME ...)` |
-| AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 92, `AU_MAIN_TYPE` |
+| AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 93, `AU_MAIN_TYPE` |
 | Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 38, `set(CAPSULE_DIR ...)` |
 | Release repo (for `install-mac.sh`) | `OWNER/REPO` placeholder | `scripts/install-mac.sh` | line 16, `RELEASE_REPO` |
 | CI repo (for `install-ci-build.sh`) | `OWNER/REPO` placeholder | `scripts/install-ci-build.sh` | line 22, `REPO` |
@@ -124,6 +124,9 @@ Nothing releases automatically; a release is put together by hand:
 1. Set `VERSION` and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
 3. macOS: download the CI run's artifact for that commit and take the zip out of it.
-4. Tag the commit `v<VERSION>`, push the tag, and publish a GitHub Release for it with these
+4. Windows (VST3 and Standalone, not signed): run the `Windows` workflow on `main` from the
+   repo's Actions tab, then download its artifact and take the zip out of it. Nothing tests that
+   build, so try it on a Windows machine.
+5. Tag the commit `v<VERSION>`, push the tag, and publish a GitHub Release for it with these
    files attached. GitHub replaces the spaces in file names with dots
    (`Plugin.Starter-0.1.0-macOS.zip`), which is the name `scripts/install-mac.sh` downloads.
