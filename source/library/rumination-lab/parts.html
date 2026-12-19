@@ -23,7 +23,7 @@
   <header><div class="subbrand">Rumination Lab</div><div class="nameplate">Parts</div></header>
   <section><h2>Lab.knob</h2><div class="row" id="knobs"></div></section>
   <section><h2>Lab.amount</h2><div class="row" id="amounts"></div></section>
-  <section><h2>Lab.button</h2><div class="row" id="pills"></div></section>
+  <section><h2>Lab.button, Lab.fineButton</h2><div class="row" id="pills"></div></section>
   <section><h2>Lab.fader</h2><div class="row tall" id="faders"></div></section>
   <section class="wide"><h2>Lab.capacitor (press TRIG)</h2><div class="row" id="valves"></div></section>
   <section><h2>Lab.lorenz</h2><div class="row"><div class="lorenz-scope-wrap"><canvas id="scope" width="368" height="212" style="width:184px;height:106px;display:block"></canvas></div></div></section>
@@ -33,11 +33,12 @@
 </main>
 <script>
   const put = (id, part) => document.getElementById(id).appendChild(part.el);
-  const { level, pitch, depth, hold, type } = Lab.controls([
+  const { level, pitch, depth, hold, fine, type } = Lab.controls([
     { id: "level", name: "Level", def: 0.6, unit: "%", cc: 14 },
     { id: "pitch", name: "Pitch", min: -12, max: 12, def: 0, unit: "st" },
     { id: "depth", name: "Depth", min: -1, max: 1, def: 0.4, unit: "%" },
     { id: "hold", name: "Hold", kind: "toggle", cc: 105 },
+    { id: "fine", name: "Fine", kind: "toggle", cc: 99 },
     { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
   ]);
 
@@ -48,6 +49,7 @@
   put("faders", Lab.fader(depth));
 
   put("pills", Lab.button(hold));
+  put("pills", Lab.fineButton(fine));
   put("choice", Lab.choice(type));
 
   Lab.slider(document.getElementById("slide"));

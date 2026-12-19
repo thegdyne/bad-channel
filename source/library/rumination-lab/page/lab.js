@@ -262,6 +262,30 @@ window.Lab = (() => {
     return part;
   }
 
+  // Fine: on only while it, the computer's Shift or its MIDI button is held. Its control is the
+  // capsule's midiFine parameter, which makes a MIDI controller's knobs move finely.
+  function fineButton(state, options = {}) {
+    const part = pill(said(state, options)), b = part.button;
+    b.title = "While this is held, the knobs on your MIDI controller move 12 times less. Holding the computer's Shift does the same here";
+    // Letting go of the last of these turns it off, unless it was on before them: that is the MIDI button.
+    const held = new Set();
+    let ours = false;
+    const hold = (what, on) => {
+      if (on === held.has(what)) return;
+      if (on && !held.size) ours = state.getNormalisedValue() <= 0.5;
+      if (on) held.add(what); else held.delete(what);
+      if (ours && (on || !held.size)) state.setNormalisedValue(on ? 1 : 0);
+    };
+    b.addEventListener("pointerdown", e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); hold("button", true); } });
+    for (const type of ["pointerup", "pointercancel"]) b.addEventListener(type, () => hold("button", false));
+    window.addEventListener("keydown", e => { if (e.key === "Shift") hold("shift", true); });
+    window.addEventListener("keyup", e => { if (e.key === "Shift") hold("shift", false); });
+    window.addEventListener("blur", () => hold("shift", false));
+    follow(state, () => part.lit(state.isOn()));
+    belongs(part.el, state);
+    return part;
+  }
+
   // One button for each of a control's choices, the chosen one lit. setLabels changes the list.
   function choice(state, labels = state.labels, options = {}) {
     const { badge } = said(state, options);
@@ -393,5 +417,5 @@ window.Lab = (() => {
     scale();
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, choice, capacitor, lorenz, reading, meter, fit };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit };
 })();

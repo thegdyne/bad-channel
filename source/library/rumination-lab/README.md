@@ -39,6 +39,10 @@ Open `parts.html` in a browser to see every part working; its script is the exam
 A pedal's `ui/index.html` loads them as `../../../library/rumination-lab/page/...`, which works
 opened from disk and in the plugin. The build embeds the library only for pages that load it.
 
+A FINE button takes three things: a bool in `Parameters.h`, a `"reaction": "momentary"` toggle for it in
+`midi-map.json`, and `static constexpr const params::BoolParameter* midiFine = &param::fine;` in the
+`Capsule`, with its id in `notSaved`. `Lab.fineButton` is its button, and also listens for Shift.
+
 ## Trying an idea (`sketch/`)
 
 `sketch.html` is one small file to copy and change, by hand or with an AI: a panel, a list of
