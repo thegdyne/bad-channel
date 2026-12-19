@@ -9,6 +9,8 @@ include (CPM)
 
 # Configures universal binaries and decides which version of macOS to support
 include(PamplejuceMacOS)
+# The oldest macOS supported. Pamplejuce says 10.14, which Apple's current tools no longer build for.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "The oldest macOS supported" FORCE)
 
 # Couple tweaks that IMO should be JUCE defaults
 include(JUCEDefaults)

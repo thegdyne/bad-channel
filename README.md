@@ -66,13 +66,13 @@ People's projects depend on these, so they stay as released:
 
 | Identifier | Starter value | File | Line or key |
 |---|---|---|---|
-| Product name (shown in DAWs, bundle and package names, UI heading) | `Plugin Starter` | `CMakeLists.txt` | line 24, `set(PRODUCT_NAME ...)` |
-| Bundle ID (also the CLAP id) | `com.ruminationlab.pluginstarter` | `CMakeLists.txt` | line 27, `set(BUNDLE_ID ...)` |
-| Plugin code (4 characters, unique within Rmlb) | `Pstr` | `CMakeLists.txt` | line 31, `set(PLUGIN_CODE ...)` |
-| Manufacturer code | `Rmlb` (keep) | `CMakeLists.txt` | line 30, `set(PLUGIN_MANUFACTURER_CODE ...)` |
-| Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 25, `set(COMPANY_NAME ...)` |
-| AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 90, `AU_MAIN_TYPE` |
-| Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 36, `set(CAPSULE_DIR ...)` |
+| Product name (shown in DAWs, bundle and package names, UI heading) | `Plugin Starter` | `CMakeLists.txt` | line 26, `set(PRODUCT_NAME ...)` |
+| Bundle ID (also the CLAP id) | `com.ruminationlab.pluginstarter` | `CMakeLists.txt` | line 29, `set(BUNDLE_ID ...)` |
+| Plugin code (4 characters, unique within Rmlb) | `Pstr` | `CMakeLists.txt` | line 33, `set(PLUGIN_CODE ...)` |
+| Manufacturer code | `Rmlb` (keep) | `CMakeLists.txt` | line 32, `set(PLUGIN_MANUFACTURER_CODE ...)` |
+| Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 27, `set(COMPANY_NAME ...)` |
+| AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 92, `AU_MAIN_TYPE` |
+| Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 38, `set(CAPSULE_DIR ...)` |
 | Release repo (for `install-mac.sh`) | `OWNER/REPO` placeholder | `scripts/install-mac.sh` | line 16, `RELEASE_REPO` |
 | CI repo (for `install-ci-build.sh`) | `OWNER/REPO` placeholder | `scripts/install-ci-build.sh` | line 22, `REPO` |
 | Agent App repo | `OWNER/REPO` placeholder | `scripts/agent-token.sh` | line 7, `REPO` |
@@ -80,7 +80,7 @@ People's projects depend on these, so they stay as released:
 
 Not renamed:
 
-- `PROJECT_NAME` stays `Pamplejuce` (`CMakeLists.txt` line 22). It is the internal CMake target
+- `PROJECT_NAME` stays `Pamplejuce` (`CMakeLists.txt` line 24). It is the internal CMake target
   name, seen only in build output (`Builds/Pamplejuce_artefacts`, target `Pamplejuce_VST3`), never
   in a host. The scripts and CI use those paths.
 - The state's root tag, `PluginState` (`source/PluginProcessor.cpp`). Each host keeps every
