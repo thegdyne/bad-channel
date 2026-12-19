@@ -21,6 +21,7 @@ const same = (a, b) => Math.abs(a - b) < 1e-6;
 export function hostParameter(id, state, isToggle) {
   const host = {
     id,
+    isToggle,
     received: false,
     name: () => state.properties.name,
     get: () => (isToggle ? (state.getValue() ? 1 : 0) : state.getNormalisedValue()),

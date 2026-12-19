@@ -9,6 +9,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   folders. `plugin.js` links its controls to the parameters (`window.plugin.link`), and the same
   file still opens in a browser as a mock-up. Capsules with only `ui/capsule.js` work as before.
 - UI: right-clicking a control opens the MIDI menu without also moving it.
+- UI: typed values work on a capsule's own page too. Mark the text that shows a value, or a
+  control's name, with `data-value` and double-clicking it opens the typing box (`typing.js`).
 
 ## 0.2.0
 

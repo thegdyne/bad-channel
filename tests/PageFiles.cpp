@@ -64,8 +64,8 @@ TEST_CASE ("Page files: an HTML page is sent as UTF-8, marked once; other files 
     const auto html = page::find ("/", ownPage, framework);
     const auto sent = html->bytes();
     REQUIRE (sent.size() == html->data.size() + 3);
-    CHECK (sent[0] == std::byte { 0xef });
-    CHECK (page::File { sent, html->mime }.bytes() == sent);
+    CHECK ((sent[0] == std::byte { 0xef }));   // in brackets: some builds of Catch2 can't print a byte
+    CHECK ((page::File { sent, html->mime }.bytes() == sent));
     const auto font = page::find ("/fonts/test.woff2", ownPage, framework);
     CHECK (font->bytes().size() == font->data.size());
 }

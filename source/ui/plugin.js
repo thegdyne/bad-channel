@@ -2,9 +2,10 @@ import { getSliderState, getToggleState } from "./index.js";
 import { setUpMidiLearn } from "./midi.js";
 import { createGestures, hostParameter, link } from "./page-link.js";
 import { pluginText } from "./plugin-text.js";
+import { setUpTyping } from "./typing.js";
 
 // What every page in the plugin's window needs, the framework's or a capsule's own: MIDI learn,
-// the frame handshake, and window.plugin. A capsule's own page (ui/index.html) loads it with
+// typed values, the frame handshake, and window.plugin. A capsule's own page (ui/index.html) loads it with
 //
 //   <script type="module" src="./plugin/plugin.js"></script>
 //
@@ -58,6 +59,9 @@ document.head.append(styles);
 
 // Right-click any control to MIDI learn it (midi.js).
 setUpMidiLearn(id => parameters.get(id)?.name());
+
+// Double-click a value marked data-value to type it (typing.js).
+setUpTyping(id => parameters.get(id), pluginText);
 
 // The plugin sends parameter values a frame at a time and waits for the page to have handled
 // each before sending the next (WebParameterSync.h), so a burst of MIDI never piles up

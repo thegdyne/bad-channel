@@ -76,6 +76,8 @@ configure stops if it doesn't). From `DOMContentLoaded` on it has `window.plugin
   needs a CSS position, for the badge).
 - `plugin.tag(id, element)` changes which parameter an element stands for.
 - `plugin.text(id)` gives the plugin's readout and its reading of typed text.
+- Text marked `data-value`, inside its control's `data-param` element or naming a parameter itself
+  (`data-value="mix"`), takes a typed value: double-click it (`typing.js`).
 - `plugin.parameters` (every id) and `plugin.productName`.
 
 The rules are in `page-link.js`: the plugin's value wins when the window opens, a change on
