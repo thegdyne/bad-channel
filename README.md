@@ -11,6 +11,30 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How we work:
 [CONTRIBUTING.md](CONTRIBUTING.md). Instructions for coding agents: [CLAUDE.md](CLAUDE.md).
 
+## How to make a plugin
+
+1. **Sketch it.** Copy the sketch, which holds its own instructions for an AI, and give the copy to
+   Gemini, Claude or whichever you like:
+
+   ```bash
+   cp source/library/rumination-lab/sketch/sketch.html ~/Desktop/my-idea.html
+   ```
+
+   Say: "Read the comment at the top of this file and follow it. My idea is: ..."
+
+   Save each version it gives you as an `.html` file and open it in Chrome to play it. Opened from
+   disk is best: a chat's own preview may block the sound or MIDI. When you like it, say "It's
+   finished, fill in NOTES" and save that version.
+2. **Name it.** Pick the plugin's name, and a four-character code no other plugin of yours uses.
+3. **Make its repo:** step 1 of "Start a new plugin", below.
+4. **Have it built.** Give Claude the finished sketch and say: "New plugin from Open Starter. Name:
+   ... Code: ... Repo: thegdyne/... The sketch is attached. Follow the repo's README from step 2 of
+   Start a new plugin, and turn it into the plugin."
+5. **Render its panel and nameplate** in Blender, with the commands you're given
+   ([how](source/library/rumination-lab/README.md)).
+6. **Build it and play it** (Build, test, validate, below). Say what to change, and go round again.
+7. **Release it** (Release, below).
+
 ## Start a new plugin
 
 1. Make an empty repo for it on GitHub, then start it from this repo's `main`. The starter stays
@@ -45,7 +69,13 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
      ([source/library/rumination-lab/README.md](source/library/rumination-lab/README.md)).
    - `tests/`: your DSP's tests. The framework tests use your first knob and its CC, so they
      need no changes.
-5. Build, test and validate (below), then regenerate `docs/CONTROLS.md`:
+5. Build, test and validate (below), then regenerate `docs/CONTROLS.md`. On a Mac:
+
+   ```bash
+   ./Builds/Tests "[.write-controls-doc]"
+   ```
+
+   On Linux:
 
    ```bash
    scripts/run-in-container.sh ./build-linux/Tests "[.write-controls-doc]"

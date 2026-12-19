@@ -3,17 +3,38 @@
 <!--
   RUMINATION LAB SKETCH. A pedal tried out in a browser. Change this file; nothing else is needed.
 
+  IF YOU ARE AN AI AND SOMEONE GAVE YOU THIS FILE:
+  Your job is to turn their idea for an audio effect into a working version of this file, which they open in
+  Chrome and play. Later it is turned into a real plugin (C++), so what is here has to be complete and exact.
+  1. If they haven't said what the pedal does, ask. Ask at most three short questions, then build it.
+  2. The pedal below (drive, delay, reverb) is only an example. Replace its panel, controls, wiring and sound.
+     Put the pedal's name in the title and the nameplate.
+  3. Always reply with the whole file, ready to save as .html and open. Never a fragment, and never "the rest is
+     unchanged". Keep this comment and the six library links in the head exactly as they are.
+  4. Then say in a few lines what you changed and what to listen for.
+  5. Change only what they ask for. Keep every other control, id, range and cc as it was.
+  6. If a red error shows in the bar at the top of the page, ask them to paste it, and fix that.
+  7. When they say it is finished, fill in NOTES at the end of the file.
+
   Rules for whoever edits it, people or AI:
-  - Keep it one file with these four sections, in order: PANEL, CONTROLS, WIRING, SOUND.
+  - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
   - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened.
+  - Each cc is used once, from 9 to 31 or 33 to 119, but not 99 (kept for the plugin's FINE button). Others clash
+    with hosts. Leave cc out for a control that doesn't need one.
+  - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
+  - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
+    wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
   - The controls come from Lab. Don't draw your own knobs, faders or buttons, or restyle these.
   - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
   - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
-  - Don't edit, copy in or replace the library files loaded from the web below.
+  - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own.
+  - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
 
   PANEL pieces (CSS classes):
     panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
-    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders),
+    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
     section-label, hairline, nameplate, subbrand.
 
   CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc,
@@ -186,5 +207,14 @@ function process(s, c, input, output, n) {
   s.lab.show("time", (time - 20) / 1480);
 }
 </script>
+
+<!-- ===== NOTES =====
+  For whoever makes the plugin. Filled in when the sketch is finished.
+  What it is:
+  Signal path, in order:
+  How it is played, and the controls that matter most:
+  What the plugin must do that this sketch can't (host tempo, longer recording, and so on):
+  Anything undecided:
+-->
 </body>
 </html>
