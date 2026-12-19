@@ -13,7 +13,7 @@ export const readoutTimeoutMs = 1000;
 
 // Standard plugin knob:
 // - drag up = more, down = less (vertical only), and the drag keeps going when the
-//   pointer leaves the knob or the window (pointer capture)
+//   pointer leaves the knob (the window follows it, not the knob)
 // - Shift while dragging = fine adjustment, can be pressed or released mid-drag
 // - double-click (or Option/Alt-click) resets to the default
 // - arrow keys, Page Up/Down, Home/End when focused; Shift + arrows = fine
@@ -158,20 +158,20 @@ export function createRotaryControl(id, state, defaultNormalised, valueLabels = 
   }
 
   let drag;
-  dial.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || drag || !ready) return;
-    event.preventDefault();
-    dial.focus();
-    if (event.altKey) {
-      reset();
+  function endDrag() {
+    window.removeEventListener("mousemove", moveDrag);
+    window.removeEventListener("mouseup", endDrag);
+    window.removeEventListener("blur", endDrag);
+    if (drag?.active) state.sliderDragEnded();
+    drag = undefined;
+  }
+
+  function moveDrag(event) {
+    // Released where the page couldn't see it.
+    if (event.buttons === 0) {
+      endDrag();
       return;
     }
-    dial.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, y: event.clientY, normalised: state.getNormalisedValue(), active: false };
-  });
-
-  dial.addEventListener("pointermove", event => {
-    if (drag?.id !== event.pointerId) return;
     const delta = drag.y - event.clientY; // screen y grows downwards, so up = more
     if (delta === 0) return;
     drag.y = event.clientY;
@@ -185,15 +185,21 @@ export function createRotaryControl(id, state, defaultNormalised, valueLabels = 
     // value that Smooth would later reveal.
     state.setNormalisedValue(snap(drag.normalised));
     render();
-  });
-
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    dial.addEventListener(type, event => {
-      if (drag?.id !== event.pointerId) return;
-      if (drag.active) state.sliderDragEnded();
-      drag = undefined;
-    });
   }
+
+  dial.addEventListener("mousedown", event => {
+    if (event.button !== 0 || drag || !ready) return;
+    event.preventDefault();
+    dial.focus();
+    if (event.altKey) {
+      reset();
+      return;
+    }
+    drag = { y: event.clientY, normalised: state.getNormalisedValue(), active: false };
+    window.addEventListener("mousemove", moveDrag);
+    window.addEventListener("mouseup", endDrag);
+    window.addEventListener("blur", endDrag);
+  });
 
   dial.addEventListener("dblclick", event => {
     event.preventDefault();

@@ -18,7 +18,6 @@ function element(tagName) {
     children: [],
     events: new Map(),
     attributes: new Map(),
-    capturedPointers: [],
     style: { setProperty() {} },
     dataset: {},
     hidden: false,
@@ -28,10 +27,19 @@ function element(tagName) {
     removeAttribute(name) { this.attributes.delete(name); },
     focus() {},
     select() {},
-    setPointerCapture(id) { this.capturedPointers.push(id); },
     trigger(type, properties = {}) {
       this.events.get(type)({ preventDefault() {}, ...properties });
     },
+  };
+}
+
+// The window's own events, for a drag: it has to leave nothing listening.
+function windowEvents() {
+  const events = new Map();
+  return {
+    events,
+    addEventListener(type, callback) { events.set(type, callback); },
+    removeEventListener(type, callback) { if (events.get(type) === callback) events.delete(type); },
   };
 }
 
@@ -40,6 +48,7 @@ test("rotary control sends balanced gestures and follows host automation", async
   const incoming = new Map();
   globalThis.document = { createElement: element };
   globalThis.window = {
+    ...windowEvents(),
     __JUCE__: {
       initialisationData: {
         __juce__sliders: ["runtime_gain"],
@@ -120,35 +129,40 @@ test("rotary control sends balanced gestures and follows host automation", async
     assert.equal(sent.length, 0);
 
     // Option/Alt-click and double-click both reset to the default.
-    dial.trigger("pointerdown", { button: 0, pointerId: 1, clientY: 50, altKey: true });
+    const onWindow = (type, properties) => window.events.get(type)({ buttons: 1, ...properties });
+    const released = () => assert.equal(window.events.size, 0);
+    dial.trigger("mousedown", { button: 0, clientY: 50, altKey: true });
     assertGesture(Math.sqrt(0.75) * 80 - 80);
+    released();
     updateFromHost(-40);
     dial.trigger("dblclick");
     assertGesture(Math.sqrt(0.75) * 80 - 80);
 
     // Vertical drag: up = more. Shift = 10x finer. 20 px up with Shift = +0.01.
+    // A button let go where the page couldn't see it ends the drag.
     updateFromHost(-40);
-    dial.trigger("pointerdown", { button: 0, pointerId: 2, clientY: 50 });
-    dial.trigger("pointermove", { pointerId: 2, clientY: 30, clientX: 400, shiftKey: true });
-    dial.trigger("pointercancel", { pointerId: 2 });
-    dial.trigger("lostpointercapture", { pointerId: 2 });
+    dial.trigger("mousedown", { button: 0, clientY: 50 });
+    onWindow("mousemove", { clientY: 30, clientX: 400, shiftKey: true });
+    onWindow("mousemove", { clientY: 0, buttons: 0 });
+    released();
     assertGesture(Math.sqrt(0.26) * 80 - 80);
 
     // 20 px up without Shift = +0.1. Horizontal movement is ignored.
     updateFromHost(-40);
-    dial.trigger("pointerdown", { button: 0, pointerId: 3, clientY: 50, clientX: 0 });
-    dial.trigger("pointermove", { pointerId: 3, clientY: 50, clientX: 300, shiftKey: false });
+    dial.trigger("mousedown", { button: 0, clientY: 50, clientX: 0 });
+    onWindow("mousemove", { clientY: 50, clientX: 300, shiftKey: false });
     assert.equal(sent.length, 0);
-    dial.trigger("pointermove", { pointerId: 3, clientY: 30, clientX: 300, shiftKey: false });
-    dial.trigger("pointerup", { pointerId: 3 });
+    onWindow("mousemove", { clientY: 30, clientX: 300, shiftKey: false });
+    onWindow("mouseup", {});
+    released();
     assertGesture(Math.sqrt(0.35) * 80 - 80);
 
     // Dragging down past the bottom clamps at the minimum, far outside the knob.
     updateFromHost(-40);
-    dial.trigger("pointerdown", { button: 0, pointerId: 4, clientY: 50 });
-    assert.deepEqual(dial.capturedPointers, [2, 3, 4]);
-    dial.trigger("pointermove", { pointerId: 4, clientY: 5000 });
-    dial.trigger("pointerup", { pointerId: 4 });
+    dial.trigger("mousedown", { button: 0, clientY: 50 });
+    onWindow("mousemove", { clientY: 5000 });
+    onWindow("mouseup", {});
+    released();
     assertGesture(-80);
 
     // Keyboard: arrow up = +0.01.
