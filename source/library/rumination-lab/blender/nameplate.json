@@ -1,0 +1,26 @@
+{
+  "wood": ["#7d4f26", "#a8743e", "#c49358", "#d9b078"],
+  "char": "#170a04",
+  "scorch": "#3d1a07",
+  "toast": "#7a4119",
+  "line": "#000000",
+  "line_width": 0.7,
+  "nail": "#3b332b",
+  "burn_depth": 0.003,
+  "evenness": 1.0,
+  "scorch_amount": 0.0,
+  "mark_scorch": 0.5,
+  "scorch_reach": 2.5,
+  "edge_scorch": 0.85,
+  "edge_reach": 1.5,
+  "raggedness": 0.0,
+  "marks": 6,
+  "mark_seed": 1,
+  "height": 28,
+  "letter_height": 13.5,
+  "letter_spacing": 1.2,
+  "fonts": [
+    "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf"
+  ]
+}

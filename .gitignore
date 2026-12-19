@@ -29,3 +29,5 @@ cmake-build-release
 cmake-build-relwithdebinfo
 packaging/Output/*
 build-linux*/
+source/library/rumination-lab/blender/.cache/
+__pycache__/

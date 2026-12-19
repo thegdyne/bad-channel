@@ -1,0 +1,8 @@
+[
+  { "id": "knob_brass_large", "type": "knob", "frames": 64, "tile": 256 },
+  { "id": "knob_small", "type": "knob_small", "frames": 64, "tile": 128 },
+  { "id": "fader_cap_bronze", "type": "fader_cap", "frames": 1, "tile": 256 },
+  { "id": "slider_cap_brass", "type": "slider_cap", "frames": 1, "tile": 256 },
+  { "id": "valve", "type": "valve", "frames": 16, "tile": 256 },
+  { "id": "led_amber", "type": "led", "frames": 2, "tile": 128 }
+]

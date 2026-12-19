@@ -1,0 +1,397 @@
+// The Rumination Lab panel parts. A plain script, so a page also works opened from disk:
+//
+//   <link rel="stylesheet" href="../../../library/rumination-lab/page/lab.css">
+//   <script src="../../../library/rumination-lab/page/parts/strips.js"></script>
+//   <script src="../../../library/rumination-lab/page/lab.js"></script>
+//
+// Each control shows and moves a `state`: getNormalisedValue(), setNormalisedValue(0 to 1) and
+// valueChangedEvent.addListener(fn), which is also what plugin.link() takes. Lab.control makes one.
+// Each part comes back as { el, ... } for the page to place. parts.html shows them all.
+window.Lab = (() => {
+  const here = new URL("parts/", document.currentScript.src).href;
+  const pictures = window.RUMINATION_STRIPS;   // parts/strips.js, written with the pictures
+
+  const make = (className, html = "", tag = "div") => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.innerHTML = html;
+    return el;
+  };
+  const unit01 = v => Math.max(0, Math.min(1, v));
+  const unitOf = (v, min, max) => unit01((v - min) / (max - min));
+  const badgeHtml = text => (text ? `<span class="cc-badge">${text}</span>` : "");
+  const follow = (state, paint) => { paint(); state.valueChangedEvent.addListener(paint); };
+
+  // A control's value: min to max, or a list of labels, or on and off (kind "toggle", or "trigger"
+  // for one that is on while pressed). `def` is where it starts and resets to; skew below 1 gives
+  // more of the travel to the low end, as JUCE's does. id, name, unit and cc are for showing it.
+  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null } = {}) {
+    if (labels) [min, max] = [0, labels.length - 1];
+    const toUnit = v => (max > min ? Math.pow(unitOf(v, min, max), skew) : 0);
+    const home = toUnit(Number(def)), listeners = new Set();
+    let at = home;
+    const self = {
+      id, name, cc, labels, kind: kind ?? (labels ? "choice" : "continuous"),
+      getNormalisedValue: () => at,
+      setNormalisedValue(v) { if (unit01(v) !== at) { at = unit01(v); listeners.forEach(fn => fn(at)); } },
+      getScaledValue() { const v = min + Math.pow(at, 1 / skew) * (max - min); return labels ? Math.round(v) : v; },
+      setScaledValue(v) { self.setNormalisedValue(toUnit(v)); },
+      isOn: () => at >= 0.5,
+      reset() { self.setNormalisedValue(home); },
+      text() {
+        const v = self.getScaledValue();
+        if (labels) return labels[v];
+        if (unit === "%") return (max <= 1 ? v * 100 : v).toFixed(fine() ? 1 : 0) + "%";
+        return v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 && !fine() ? 1 : 2) + (unit ? " " + unit : "");
+      },
+      valueChangedEvent: { addListener: fn => listeners.add(fn) }
+    };
+    return self;
+  }
+  // Several, from a list: { id: control }.
+  const controls = list => Object.fromEntries(list.map(c => [c.id, control(c)]));
+
+  // What a part shows for a control, unless the page says otherwise.
+  const said = (state, options) => ({
+    label: state.name ?? "", badge: state.cc != null ? `CC ${state.cc}` : "", reset: state.reset ?? null, ...options
+  });
+  // Marks a part as its control's, and shows the value in place of the name while it moves.
+  function belongs(el, state, label = null) {
+    if (state.id) el.dataset.param = state.id;
+    if (!label || !state.text) return;
+    let back = 0;
+    state.valueChangedEvent.addListener(() => {
+      label.textContent = state.text();
+      label.classList.add("val");
+      clearTimeout(back);
+      back = setTimeout(() => { label.textContent = state.name; label.classList.remove("val"); }, 1200);
+    });
+  }
+
+  // Puts a picture in `el` and returns show(0 to 1), which picks its frame. `height` is in pixels;
+  // the width is too, or all of `el` when left out.
+  function picture(el, kind, height, width) {
+    const { file, frames, part: [x, y, w, h], round } = pictures[kind];
+    const tileH = height / h;
+    const box = make(round ? "strip round" : "strip"), img = document.createElement("img");
+    box.style.height = height + "px";
+    box.style.width = width ? width + "px" : "100%";
+    box.style.setProperty("--tile", tileH + "px");
+    img.src = here + file; img.alt = ""; img.draggable = false;
+    img.style.width = (100 / w) + "%"; img.style.height = (tileH * frames) + "px";
+    img.style.marginLeft = (-100 * x / w) + "%"; img.style.marginTop = (-y * height / h) + "px";
+    box.appendChild(img);
+    el.replaceChildren(box);
+    let shown = 0;
+    return n => {
+      const frame = Math.round(unit01(n) * (frames - 1));
+      if (frame === shown) return;
+      shown = frame;
+      img.style.transform = `translateY(${-frame * tileH}px)`;
+    };
+  }
+
+  // Calls move(event, the event it began with) while the pointer is down, wherever it goes.
+  function dragging(el, begin) {
+    el.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.ctrlKey) return;   // the right button is for MIDI learn
+      e.preventDefault();
+      const move = begin(e);
+      const up = () => {
+        for (const [name, fn] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(name, fn);
+        fineNow = false;
+      };
+      for (const [name, fn] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(name, fn);
+    });
+  }
+
+  // Shift makes every drag `fineBy` times finer. It can be pressed or let go at any point of the
+  // drag: each movement counts for what Shift was then, so nothing jumps. fine() is whether a
+  // control is being moved that way now, so a readout can show more of the number.
+  const fineBy = 12;
+  let fineNow = false;
+  const fine = () => fineNow;
+  function nudges(e, state, along) {
+    let last = along(e), at = state.getNormalisedValue();
+    return ev => {
+      const now = along(ev);
+      fineNow = ev.shiftKey;
+      at = unit01(at + (now - last) / (fineNow ? fineBy : 1));
+      last = now;
+      state.setNormalisedValue(at);
+    };
+  }
+
+  // Drag up for more: `travel` pixels from end to end. Double-click resets.
+  function turns(el, state, travel, reset) {
+    dragging(el, e => nudges(e, state, ev => -ev.clientY / travel));
+    el.title = "Hold Shift while dragging for fine control";
+    if (!reset) return;
+    el.title += ". Double-click to reset";
+    el.addEventListener("dblclick", reset);
+  }
+
+  // ---- controls ----
+
+  const arc = "M 11 45 A 24 24 0 1 1 45 45";
+  const ticks = Array.from({ length: 11 }, (_, i) => {
+    const a = (-225 + 27 * i) * Math.PI / 180, at = r => `${(28 + r * Math.cos(a)).toFixed(2)} ${(28 + r * Math.sin(a)).toFixed(2)}`;
+    return `<path d="M ${at(25.5)} L ${at(28.6)}" stroke="#b08a4c" stroke-width="1"/>`;
+  }).join("");
+
+  // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it; label is
+  // its name's element; lamp, when asked for, is a small light beside it, lit by the class "on".
+  function knob(state, options = {}) {
+    const { label, badge, reset, colour = "var(--amber)", lamp = false } = said(state, options);
+    const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label" data-value>${label}</div></div>`);
+    const turn = picture(el.querySelector(".knob-crown"), "knob", 43, 43);
+    const ring = el.querySelector(".arc-val"), ghostRing = el.querySelector(".arc-mod"), dot = el.querySelector(".loop-dot");
+    const draw = (path, n) => { path.style.strokeDashoffset = (100 * (1 - unit01(n))).toFixed(1); };
+    if (dot) {
+      picture(dot, "led", 13, 13);
+      dot.addEventListener("dblclick", e => e.stopPropagation());
+      dot.addEventListener("pointerdown", e => e.stopPropagation());
+    }
+    follow(state, () => { const n = state.getNormalisedValue(); turn(n); draw(ring, n); draw(ghostRing, n); });
+    turns(el, state, 320, reset);
+    belongs(el, state, el.querySelector(".ctrl-label"));
+    return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
+  }
+
+  // The small black knob for an amount either side of noon, with a tag for what it listens to.
+  // Put it in a knob's or a fader's el: dragging it doesn't move its parent.
+  function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
+    const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val" data-value></div>`);
+    const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", 24, 24);
+    follow(state, () => {
+      const n = state.getNormalisedValue(), on = Math.abs(n - 0.5) > 1e-6;
+      turn(n);
+      dial.classList.toggle("active", on);
+      value.classList.toggle("nz", on);
+      value.textContent = text(n);
+    });
+    el.addEventListener("pointerdown", e => e.stopPropagation());
+    el.addEventListener("dblclick", e => e.stopPropagation());
+    turns(el, state, 220, reset);
+    belongs(el, state);
+    return { el };
+  }
+
+  // A plain knob of any size, on its own, for a header.
+  function plainKnob(el, state, { size = 27, reset = null, grab = el } = {}) {
+    const turn = picture(el, "knob", size, size);
+    follow(state, () => turn(state.getNormalisedValue()));
+    turns(grab, state, 320, reset);
+  }
+
+  function fader(state, options = {}) {
+    const { label, badge, reset } = said(state, options);
+    const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label" data-value>${label}</div>`);
+    const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
+    const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
+    for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);
+    follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
+    turns(el, state, 180, reset);
+    belongs(el, state, el.querySelector(".ctrl-label"));
+    return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n) };
+  }
+
+  // Drag along `track`, whose ends are `edge` pixels in. A press moves the control there, unless
+  // Shift is down: then it stays, and moves finely.
+  function slides(el, track, state, edge = 0) {
+    dragging(el, e => {
+      const box = track.getBoundingClientRect(), inset = edge * box.width / track.offsetWidth;
+      const along = ev => (ev.clientX - box.left - inset) / (box.width - 2 * inset);
+      if (!e.shiftKey) state.setNormalisedValue(unit01(along(e)));
+      return nudges(e, state, along);
+    });
+  }
+
+  // Across, in a wrapper the page has. The cap goes where it is pressed.
+  function crossfader(el, state, options = {}) {
+    const { badge, reset } = said(state, options);
+    el.classList.add("xfader-ctrl");
+    el.innerHTML = `<div class="xfader-track"><div class="xfader-cap"></div></div>${badgeHtml(badge)}`;
+    const cap = el.querySelector(".xfader-cap"), track = el.querySelector(".xfader-track");
+    picture(cap, "slider_cap", 26);
+    follow(state, () => { cap.style.left = (state.getNormalisedValue() * 100) + "%"; });
+    slides(el, track, state);
+    if (reset) el.addEventListener("dblclick", reset);
+    belongs(el, state);
+  }
+
+  // Fills the slot of an <input type="range"> up to its cap. The stylesheet does the rest. The
+  // browser's own dragging has no fine control, so it is dragged like the others.
+  function slider(input) {
+    const span = input.max - input.min;
+    input.step = "any";
+    input.title ||= "Hold Shift while dragging for fine control";
+    input.addEventListener("mousedown", e => e.preventDefault());
+    slides(input, input, {
+      getNormalisedValue: () => (input.value - input.min) / span,
+      setNormalisedValue: v => { input.value = Number(input.min) + v * span; input.dispatchEvent(new Event("input", { bubbles: true })); }
+    }, 5);
+    const paint = () => input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min));
+    input.addEventListener("input", paint);
+    paint();
+  }
+
+  // A button that glows with the class "active". What it does is up to the page.
+  function pill({ label = "", badge = "" } = {}) {
+    const el = make("pill-ctrl", `${badgeHtml(badge)}<button type="button" class="pill-btn"><span>${label}</span></button>`);
+    const button = el.querySelector("button"), text = button.querySelector("span");
+    return { el, button, text: t => { text.textContent = t; }, lit: on => button.classList.toggle("active", on) };
+  }
+
+  // A pill that works a control: a toggle flips, a trigger is on while pressed, and one with
+  // labels shows its choice and steps to the next.
+  function button(state, options = {}) {
+    const part = pill(said(state, options));
+    follow(state, () => {
+      part.lit(state.kind === "choice" ? state.getScaledValue() > 0 : state.isOn());
+      if (state.kind === "choice") part.text(state.text());
+    });
+    part.button.addEventListener("pointerdown", () => {
+      if (state.kind === "trigger") {
+        state.setNormalisedValue(1);
+        window.addEventListener("pointerup", () => setTimeout(() => state.setNormalisedValue(0), 60), { once: true });
+      } else if (state.kind === "choice") state.setScaledValue((state.getScaledValue() + 1) % state.labels.length);
+      else state.setNormalisedValue(state.isOn() ? 0 : 1);
+    });
+    belongs(part.el, state);
+    return part;
+  }
+
+  // One button for each of a control's choices, the chosen one lit. setLabels changes the list.
+  function choice(state, labels = state.labels, options = {}) {
+    const { badge } = said(state, options);
+    const el = make("choice-row");
+    let buttons = [];
+    const paint = () => {
+      const at = Math.round(state.getNormalisedValue() * (buttons.length - 1));
+      buttons.forEach((b, i) => b.classList.toggle("active", i === at));
+    };
+    const setLabels = list => {
+      el.innerHTML = badgeHtml(badge);
+      buttons = list.map((name, i) => {
+        const b = make("pill-btn", "", "button");
+        b.type = "button";
+        b.textContent = name;
+        b.addEventListener("click", () => state.setNormalisedValue(list.length > 1 ? i / (list.length - 1) : 0));
+        el.appendChild(b);
+        return b;
+      });
+      paint();
+    };
+    setLabels(labels);
+    state.valueChangedEvent.addListener(paint);
+    belongs(el, state);
+    return { el, setLabels };
+  }
+
+  // ---- displays ----
+
+  // A capacitor: a valve that warms as it charges and flares when it fires, and its button.
+  function capacitor({ name = "C1", colour = "var(--amber)" } = {}) {
+    const el = make("cap-col", `<div class="cap-tube"></div><div class="cap-readout"><span style="color:${colour};font-weight:bold;">${name}</span><span class="cap-pct">0%</span><span class="cap-state">CHG</span></div><button type="button" class="cap-trig-btn"><span>TRIG</span></button>`);
+    el.style.setProperty("--ccol", colour);
+    const tube = el.querySelector(".cap-tube"), percent = el.querySelector(".cap-pct"), word = el.querySelector(".cap-state");
+    const heat = picture(tube, "valve", 58, 47);
+    return {
+      el,
+      button: el.querySelector("button"),
+      // charge and burst are 0 to 1; fired is true for a moment as it goes off.
+      show(charge, burst, fired = false) {
+        const hot = Math.max(0.6 * unit01(charge), unit01(burst));
+        heat(hot);
+        el.style.setProperty("--heat", (0.3 + 0.7 * hot).toFixed(2));
+        tube.classList.toggle("burst", fired || burst > 0.25);
+        const [at, state, look] = fired ? [1, "FSU", " fsu"] : burst > 0.01 ? [burst, "DEC", " dec"] : [charge, "CHG", ""];
+        percent.textContent = Math.round(unit01(at) * 100) + "%";
+        word.textContent = state;
+        word.className = "cap-state" + look;
+      }
+    };
+  }
+
+  // The Lorenz butterfly. Returns draw(x, z, stir), once a screen frame: stir is how hard
+  // something is kicking it, 0 for not at all.
+  function lorenz(canvas) {
+    const ctx = canvas.getContext("2d"), trail = [], longest = 900, piece = 12;
+    return (x, z, stir = 0) => {
+      const W = canvas.width, H = canvas.height;
+      const px = W * 0.5 + (x / 28) * (W * 0.42), py = H * 0.5 - ((z - 25) / 24) * (H * 0.42);
+      // A point for each couple of pixels it moves, so a very slow one still leaves a trail.
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(px - last[0], py - last[1]) >= 2) trail.push([px, py]);
+      if (trail.length > longest) trail.shift();
+
+      ctx.fillStyle = "#11120e";
+      ctx.fillRect(0, 0, W, H);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = stir > 0.05 ? `rgba(255,181,58,${Math.min(0.65, 0.06 + stir * 0.25).toFixed(2)})` : "rgba(255,255,255,0.06)";
+      ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(220,140,60,0.75)";
+      for (const [cx, cy, dx, dy] of [[14, 14, 1, 1], [W - 14, 14, -1, 1], [14, H - 14, 1, -1], [W - 14, H - 14, -1, -1]]) {
+        ctx.beginPath(); ctx.moveTo(cx + dx * 22, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * 18); ctx.stroke();
+      }
+      // Amber on the left wing, cyan on the right, in fading stretches.
+      const warm = Math.min(1, stir * 0.65);
+      ctx.lineWidth = 2 + warm * 1.2;
+      for (let i = 0; i + 1 < trail.length; i += piece) {
+        const fade = (0.1 + 0.8 * Math.min(1, (i + piece) / trail.length)).toFixed(2);
+        ctx.strokeStyle = trail[i][0] > W / 2 && warm < 0.5 ? `rgba(111,207,230,${fade})` : `rgba(255,172,69,${fade})`;
+        ctx.beginPath(); ctx.moveTo(...trail[i]);
+        for (let k = i + 1; k <= Math.min(i + piece, trail.length - 1); k++) ctx.lineTo(...trail[k]);
+        ctx.stroke();
+      }
+      ctx.fillStyle = warm > 0.25 ? "#ff5a3c" : "#ffb53a";
+      ctx.beginPath(); ctx.arc(px, py, 5 + warm * 4, 0, Math.PI * 2); ctx.fill();
+    };
+  }
+
+  // A source's reading, -1 to 1, on a little brass slider.
+  function reading(name, colour) {
+    const el = make("q-meter", `<div class="q-meter-head"><span style="color:${colour};font-weight:bold;">${name}</span><span style="color:#d8e2dc;">0.00</span></div><div class="q-bar-bg"><div class="q-bar-fill" style="left:50%;"></div></div>`);
+    const cap = el.querySelector(".q-bar-fill"), value = el.querySelector(".q-meter-head span:last-child");
+    return { el, show(v) { value.textContent = (v >= 0 ? "+" : "") + v.toFixed(2); cap.style.left = `calc(${((v + 1) * 50).toFixed(1)}% - 2px)`; } };
+  }
+
+  // A level meter in `el`, -60 to 0 dB. Give hit() each channel's peak as it comes; it falls by
+  // itself, 30 dB a second. `clip` is lit for a moment at 0 dB.
+  function meter(el, channels = 2, clip = null) {
+    el.classList.add("meter");
+    el.innerHTML = "<div><i></i></div>".repeat(channels);
+    const bars = [...el.querySelectorAll("i")], level = bars.map(() => 0);
+    let clipUntil = 0, last = performance.now();
+    const draw = now => {
+      const fall = Math.pow(10, -(now - last) / 1000 * 30 / 20);
+      last = now;
+      bars.forEach((bar, i) => {
+        const db = level[i] > 0.001 ? 20 * Math.log10(level[i]) : -60;
+        bar.style.transform = `scaleX(${unit01((db + 60) / 60).toFixed(3)})`;
+        bar.classList.toggle("hot", db > -6);
+        level[i] *= fall;
+      });
+      if (clip) clip.classList.toggle("on", now < clipUntil);
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+    return peaks => peaks.forEach((peak, i) => {
+      level[i] = Math.max(level[i], peak);
+      if (peak >= 1) clipUntil = performance.now() + 1500;
+    });
+  }
+
+  // Scales a panel to fill the window, less a margin across and down.
+  function fit(stage, across = 0, down = 0) {
+    const scale = () => {
+      const s = Math.min((window.innerWidth - across) / stage.offsetWidth, (window.innerHeight - down) / stage.offsetHeight);
+      stage.style.transform = `scale(${Math.max(0.45, Math.min(2, s)).toFixed(3)})`;
+    };
+    window.addEventListener("resize", scale);
+    scale();
+  }
+
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, choice, capacitor, lorenz, reading, meter, fit };
+})();

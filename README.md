@@ -41,6 +41,8 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    - `ui/`: the page. Put your own `index.html` there, with its images and fonts in any folders,
      or keep `capsule.js` to draw controls on the framework's page
      ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), UI).
+   - Sound blocks, panel parts and rendered pictures to build it from are in `source/library/`
+     ([source/library/rumination-lab/README.md](source/library/rumination-lab/README.md)).
    - `tests/`: your DSP's tests. The framework tests use your first knob and its CC, so they
      need no changes.
 5. Build, test and validate (below), then regenerate `docs/CONTROLS.md`:

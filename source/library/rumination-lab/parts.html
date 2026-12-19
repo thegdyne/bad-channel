@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rumination Lab parts</title>
+<!-- Every part in the library, working. Open it in a browser. It is also the example to copy from. -->
+<link rel="stylesheet" href="page/lab.css">
+<script src="page/parts/strips.js"></script>
+<script src="page/lab.js"></script>
+<style>
+  html, body { display: block; height: auto; overflow: auto; }
+  main { max-width: 1060px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+  header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  section { grid-column: span 4; background: #221d16; border: 1px solid #4d3d27; border-radius: 8px; padding: 14px; min-height: 150px; box-shadow: inset 2px 3px 8px #000; }
+  section.wide { grid-column: span 8; } section.full { grid-column: 1 / -1; }
+  h2 { margin: 0 0 14px; font: 12px/16px var(--mono); color: #e0c48f; }
+  .row { display: flex; gap: 22px; align-items: center; justify-content: center; height: calc(100% - 30px); }
+  .tall { height: 230px; align-items: stretch; }
+</style>
+</head>
+<body>
+<main>
+  <header><div class="subbrand">Rumination Lab</div><div class="nameplate">Parts</div></header>
+  <section><h2>Lab.knob</h2><div class="row" id="knobs"></div></section>
+  <section><h2>Lab.amount</h2><div class="row" id="amounts"></div></section>
+  <section><h2>Lab.button</h2><div class="row" id="pills"></div></section>
+  <section><h2>Lab.fader</h2><div class="row tall" id="faders"></div></section>
+  <section class="wide"><h2>Lab.capacitor (press TRIG)</h2><div class="row" id="valves"></div></section>
+  <section><h2>Lab.lorenz</h2><div class="row"><div class="lorenz-scope-wrap"><canvas id="scope" width="368" height="212" style="width:184px;height:106px;display:block"></canvas></div></div></section>
+  <section><h2>Lab.reading, Lab.meter</h2><div class="row" id="readings"><div id="meter"></div><span class="clip-light" id="clip">CLIP</span></div></section>
+  <section><h2>Lab.slider, Lab.crossfader</h2><div class="row" style="flex-direction:column;align-items:stretch"><input type="range" id="slide" min="0" max="1" step="any" value="0.4"><div id="cross" style="flex:none"></div></div></section>
+  <section class="full" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
+</main>
+<script>
+  const put = (id, part) => document.getElementById(id).appendChild(part.el);
+  const { level, pitch, depth, hold, type } = Lab.controls([
+    { id: "level", name: "Level", def: 0.6, unit: "%", cc: 14 },
+    { id: "pitch", name: "Pitch", min: -12, max: 12, def: 0, unit: "st" },
+    { id: "depth", name: "Depth", min: -1, max: 1, def: 0.4, unit: "%" },
+    { id: "hold", name: "Hold", kind: "toggle", cc: 105 },
+    { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
+  ]);
+
+  put("knobs", Lab.knob(level));
+  put("knobs", Lab.knob(pitch, { colour: "var(--cyan)", lamp: true }));
+  put("amounts", Lab.amount(depth, { tag: "Q1", tagClass: "q1" }));
+  put("faders", Lab.fader(level));
+  put("faders", Lab.fader(depth));
+
+  put("pills", Lab.button(hold));
+  put("choice", Lab.choice(type));
+
+  Lab.slider(document.getElementById("slide"));
+  Lab.crossfader(document.getElementById("cross"), level, { badge: "" });
+  const hit = Lab.meter(document.getElementById("meter"), 2, document.getElementById("clip"));
+  const x1 = Lab.reading("Q1:X", "var(--amber)");
+  put("readings", x1);
+
+  const colours = ["#ffb53a", "#5ce1ff", "#ff5a3c", "#f2e8cc"], charge = [0.1, 0.4, 0.6, 0.8], burst = [0, 0, 0, 0];
+  const cells = colours.map((colour, i) => {
+    const cell = Lab.capacitor({ name: `C${i + 1}`, colour });
+    cell.button.onclick = () => { burst[i] = 1; charge[i] = 0; };
+    put("valves", cell);
+    return cell;
+  });
+
+  const draw = Lab.lorenz(document.getElementById("scope"));
+  let x = 1, y = 1, z = 20;
+  (function frame() {
+    for (let i = 0; i < 4; i++) {
+      const dx = 10 * (y - x), dy = x * (28 - z) - y, dz = x * y - 8 / 3 * z;
+      x += dx * 0.003; y += dy * 0.003; z += dz * 0.003;
+    }
+    draw(x, z, Math.max(...burst));
+    x1.show(Math.max(-1, Math.min(1, x / 20)));
+    hit([Math.abs(x) / 24, Math.abs(y) / 30]);
+    cells.forEach((cell, i) => {
+      burst[i] *= 0.97;
+      charge[i] += 0.001;
+      if (charge[i] >= 1) { charge[i] = 0; burst[i] = 1; }
+      cell.show(charge[i], burst[i], burst[i] > 0.9);
+    });
+    requestAnimationFrame(frame);
+  })();
+</script>
+</body>
+</html>
