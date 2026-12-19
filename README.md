@@ -22,6 +22,9 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
 
    Say: "Read the comment at the top of this file and follow it. My idea is: ..."
 
+   Its controls use the fixed CCs that setup 15 on the UC4 sends (`rig patch load rumination-lab`, in
+   [rig-ctl](https://github.com/thegdyne/rig-ctl)), so select setup 15 and play.
+
    Save each version it gives you as an `.html` file and open it in Chrome to play it. Opened from
    disk is best: a chat's own preview may block the sound or MIDI. When you like it, say "It's
    finished, fill in NOTES" and save that version.
@@ -60,8 +63,13 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    - `Capsule.h`: `Settings`, `read` and your DSP in `prepare` and `process`.
    - `midi-map.json`: one entry per parameter (`"cc": null` for no default CC). The build stops if one is
      missing or extra.
-     Keep default CCs off 0 and 32 (bank select), 120 to 127 (channel mode messages), which hosts
-     may not pass on, 5 (portamento time) and 1 to 8 (Bitwig's remote controls).
+     Keep the CCs the sketch used. They come from one fixed list (CONTROLLER, at the top of
+     [sketch.html](source/library/rumination-lab/sketch/sketch.html)), which is what setup 15 on the
+     UC4 sends, so a new plugin needs no controller mapping. A FINE button is CC 99. A choice on a
+     button needs `"values": "pedal"`, so that each press steps it.
+     For any other CC, keep off 0 and 32 (bank select), 120 to 127 (channel mode messages), which hosts
+     may not pass on, 5 (portamento time), 1 to 8 (Bitwig's remote controls), and 7, 10 and 64 (volume,
+     pan and sustain).
    - `ui/`: the page. Put your own `index.html` there, with its images and fonts in any folders,
      or keep `capsule.js` to draw controls on the framework's page
      ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), UI).

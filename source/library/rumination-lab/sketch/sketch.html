@@ -20,8 +20,7 @@
   - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
   - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
     ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened.
-  - Each cc is used once, from 9 to 31 or 33 to 119, but not 99 (kept for the plugin's FINE button). Others clash
-    with hosts. Leave cc out for a control that doesn't need one.
+  - Take each cc from CONTROLLER below, and use each one once.
   - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
   - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
     wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
@@ -31,6 +30,21 @@
   - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
   - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own.
   - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
+
+  CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
+  control's cc decides which knob, fader or button under the hands moves it. The last digit is the position, 1 to 8
+  from the left.
+                        first group     second group
+    encoders (knobs)    21 to 28        41 to 48
+    faders              51 to 58        71 to 78        and the one big fader: 59
+    buttons             81 to 87        101 to 107
+    encoder pushes      111 to 118      91 to 98
+  - Use the first group for what is played, then the second. Go in the panel's order, left to right then down, with
+    no gaps: five knobs are 21, 22, 23, 24, 25.
+  - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
+  - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
+  - Use no other numbers. 99 is the plugin's FINE button. If these run out, leave cc out of the least important ones.
+  - Once a control has its cc it keeps it. A new control takes the next free one.
 
   PANEL pieces (CSS classes):
     panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
@@ -111,19 +125,19 @@
 <!-- ===== CONTROLS ===== -->
 <script>
 const c = Lab.controls([
-  { id: "drive",     name: "Drive",     min: 0,     max: 1,    def: 0.25, unit: "%",  cc: 14 },
-  { id: "speed",     name: "Drift",     min: 0.001, max: 4,    def: 0.5,  unit: "x",  cc: 16, skew: 0.25 },
-  { id: "time",      name: "Time",      min: 20,    max: 1500, def: 375,  unit: "ms", cc: 112 },
-  { id: "feedback",  name: "Feedback",  min: 0,     max: 0.95, def: 0.5,  unit: "%",  cc: 113 },
-  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0.8,  unit: "%",  cc: 114 },
-  { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.5,  unit: "%",  cc: 115 },
-  { id: "time_mod",  name: "Time Mod",  min: -1,    max: 1,    def: 0,    unit: "%" },
-  { id: "hold",      name: "Hold",      kind: "toggle", cc: 105 },
-  { id: "throw",     name: "Throw",     kind: "trigger", cc: 102 },
-  { id: "decay",     name: "Decay",     min: 0.5,   max: 2,    def: 1,    unit: "x",  cc: 17 },
-  { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.7,  unit: "%",  cc: 18 },
-  { id: "reverb",    name: "Level",     min: 0,     max: 1,    def: 0.3,  unit: "%",  cc: 19 },
-  { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
+  { id: "drive",     name: "Drive",     min: 0,     max: 1,    def: 0.25, unit: "%", cc: 21 },
+  { id: "speed",     name: "Drift",     min: 0.001, max: 4,    def: 0.5,  unit: "x", cc: 22, skew: 0.25 },
+  { id: "time",      name: "Time",      min: 20,    max: 1500, def: 375,  unit: "ms", cc: 51 },
+  { id: "feedback",  name: "Feedback",  min: 0,     max: 0.95, def: 0.5,  unit: "%", cc: 52 },
+  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 53 },
+  { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 54 },
+  { id: "time_mod",  name: "Time Mod",  min: -1,    max: 1,    def: 0,    unit: "%", cc: 41 },
+  { id: "hold",      name: "Hold",      kind: "toggle", cc: 81 },
+  { id: "throw",     name: "Throw",     kind: "trigger", cc: 82 },
+  { id: "decay",     name: "Decay",     min: 0.5,   max: 2,    def: 1,    unit: "x", cc: 23 },
+  { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.7,  unit: "%", cc: 24 },
+  { id: "reverb",    name: "Level",     min: 0,     max: 1,    def: 0.3,  unit: "%", cc: 25 },
+  { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 83 }
 ]);
 </script>
 
