@@ -11,22 +11,17 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How we work:
 [CONTRIBUTING.md](CONTRIBUTING.md). Instructions for coding agents: [CLAUDE.md](CLAUDE.md).
 
-## Start a new plugin from a starter release
+## Start a new plugin
 
-1. Make the new repo from the latest `starter-*` tag. To list the tags:
-
-   ```bash
-   git ls-remote --tags https://github.com/peculiar-instruments/plugin-starter.git "starter-*"
-   ```
-
-   Then clone that tag (here `starter-0.1.0`):
+1. Make an empty repo for it on GitHub, then start it from this repo's `main`. The starter stays
+   as the remote `starter`, so later improvements can be fetched from it:
 
    ```bash
-   git clone --branch starter-0.1.0 --single-branch https://github.com/peculiar-instruments/plugin-starter.git my-plugin
+   git clone --no-tags -o starter https://github.com/thegdyne/open-starter.git my-plugin
    cd my-plugin
-   git checkout -b main
-   git remote set-url origin git@github.com:peculiar-instruments/my-plugin.git
+   git remote add origin git@github.com:thegdyne/my-plugin.git
    git submodule update --init --recursive
+   git push -u origin main
    ```
 
 2. Rename it (the table below). Everything else reads these values: the scripts read
@@ -41,6 +36,8 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    - `Capsule.h`: `Settings`, `read` and your DSP in `prepare` and `process`.
    - `midi-map.json`: one entry per parameter (`"cc": null` for no default CC). The build stops if one is
      missing or extra.
+     Keep default CCs off 0 and 32 (bank select), 120 to 127 (channel mode messages), which hosts
+     may not pass on, 5 (portamento time) and 1 to 8 (Bitwig's remote controls).
    - `ui/`: the page. Put your own `index.html` there, with its images and fonts in any folders,
      or keep `capsule.js` to draw controls on the framework's page
      ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), UI).
@@ -51,6 +48,19 @@ The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in 
    ```bash
    scripts/run-in-container.sh ./build-linux/Tests "[.write-controls-doc]"
    ```
+
+### Once it is released
+
+People's projects depend on these, so they stay as released:
+
+- **Parameter ids:** never rename or reuse one. A project's value for an id the plugin doesn't
+  know is dropped.
+- **Ranges:** never change one. A project with a value outside the new range is rejected whole, and
+  automation and CCs land on different values even when it loads.
+- **New parameters:** give them a `versionHint` one higher than the last release's: 1 in the first
+  release, 2 for those added in the next. Audio Unit hosts use it to keep the order they know.
+- **New default CCs** work in old projects too: only learned mappings are saved. The exception is a
+  project that has learned that CC, on that channel, for another control.
 
 ### What to rename
 
