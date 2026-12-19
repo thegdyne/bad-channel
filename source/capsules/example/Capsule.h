@@ -13,6 +13,7 @@
 //                   controls on the framework's page; or index.html: a page all its own. Images
 //                   and fonts go beside it, in any folders (docs/ARCHITECTURE.md, UI)
 //   tests/*.cpp     its own tests (optional), built into Tests
+// A Capsule may also have the extras listed in source/PluginProcessor.cpp ("What a capsule may have").
 //
 // The example capsule: Output Gain, ramped, nothing else. At 0 dB it passes audio through.
 namespace capsule

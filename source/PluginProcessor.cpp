@@ -161,6 +161,65 @@ const std::atomic<float>& raw (juce::AudioProcessorValueTreeState& state, const 
 }
 }
 
+namespace
+{
+// What a capsule may have besides read, prepare and process:
+//   static constexpr double tailSeconds            how long it sounds after its input stops
+//   static constexpr std::array<const char*> notSaved   controls a project doesn't save
+//   void setTempo (beats per minute)               the host's tempo, before each process
+//   void takeMoves (out)                         calls out (parameter, value) after each process, for
+//                                                  controls the capsule moves itself
+template <typename C>
+concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
+template <typename C>
+concept HasUnsaved = requires { C::notSaved.begin(); };
+template <typename C>
+concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
+template <typename C>
+concept MovesControls = requires (C& c) { c.takeMoves ([] (const auto&, float) {}); };
+
+template <typename C>
+constexpr double tailOf()
+{
+    if constexpr (HasTail<C>)
+        return C::tailSeconds;
+    else
+        return 0.0;
+}
+
+template <typename C>
+bool savedIn (const juce::String& id)
+{
+    if constexpr (HasUnsaved<C>)
+        return std::none_of (C::notSaved.begin(), C::notSaved.end(), [&] (const char* other) { return id == other; });
+    else
+        return juce::ignoreUnused (id), true;
+}
+
+template <typename C>
+void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
+{
+    if constexpr (TakesTempo<C>)
+    {
+        if (playHead != nullptr)
+            if (const auto position = playHead->getPosition())
+                if (const auto tempo = position->getBpm())
+                    c.setTempo (*tempo);
+    }
+    else
+        juce::ignoreUnused (c, playHead);
+}
+
+template <typename C, typename Set>
+void passMoves (C& c, Set&& set) noexcept
+{
+    if constexpr (MovesControls<C>)
+        c.takeMoves (set);
+    else
+        juce::ignoreUnused (c, set);
+}
+}
+
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
@@ -377,10 +436,9 @@ bool PluginProcessor::isMidiEffect() const
    #endif
 }
 
-double PluginProcessor::getTailLengthSeconds() const
-{
-    return 0.0;
-}
+double PluginProcessor::getTailLengthSeconds() const { return tailOf<capsule::Capsule>(); }
+
+bool PluginProcessor::isSaved (const juce::String& id) { return savedIn<capsule::Capsule> (id); }
 
 int PluginProcessor::getNumPrograms()
 {
@@ -443,7 +501,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, samples);
 
+    passTempo (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
+    // `values` is in the host's parameter order.
+    passMoves (dsp, [this] (const auto& entry, float value) {
+        const auto at = std::find_if (values.begin(), values.end(), [&] (const auto& v) { return v.first == &entry; });
+        if (at != values.end())
+            if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (getParameters().getUnchecked (static_cast<int> (at - values.begin()))))
+                setFromAudioThread (*p, p->convertTo0to1 (value));
+    });
 }
 
 void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -472,6 +538,13 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty (schemaKey, schemaVersion, nullptr);
     if (auto xml = state.createXml())
     {
+        for (auto* child = xml->getFirstChildElement(); child != nullptr;)
+        {
+            auto* next = child->getNextElement();
+            if (!isSaved (child->getStringAttribute ("id")))
+                xml->removeChildElement (child, true);
+            child = next;
+        }
         auto* map = xml->createNewChildElement (midiMapTag);
         for (const auto& m : learn.all())
         {
@@ -512,12 +585,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
         learn.replace (mappings);
 
-        // Drop parameters this build doesn't know, so they aren't saved again.
+        // Drop parameters this build doesn't know, so they aren't saved again, and those a
+        // project doesn't save: they keep their current values.
         for (auto* child = xml->getFirstChildElement(); child != nullptr;)
         {
             auto* next = child->getNextElement();
             const auto id = child->getStringAttribute ("id");
-            if (std::none_of (parameterBounds.begin(), parameterBounds.end(), [&] (const auto& b) { return id == b.id; }))
+            if (!isSaved (id) || std::none_of (parameterBounds.begin(), parameterBounds.end(), [&] (const auto& b) { return id == b.id; }))
                 xml->removeChildElement (child, true);
             child = next;
         }

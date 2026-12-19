@@ -24,7 +24,7 @@ Stereo out; the input is mono or stereo. In `PluginProcessor::processBlock`:
    (`OutputGain.h` in the capsule): -60 to 0 dB, ramped over 20 ms to each new value, linear in
    amplitude. At its default (0 dB) the plugin passes audio through unchanged.
 
-No latency, no tail. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
+No latency. The tail is none unless the capsule has `tailSeconds`. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
 is still copied to both sides; the capsule's `process` is not called. (The example's gain, on
 re-enable, ramps from the last gain it rendered.)
 
@@ -36,12 +36,21 @@ state validation and the values it hands the capsule's `read` from those lists, 
 `params/MidiMap.h` checks them against the capsule's `midi-map.json` at compile time. A capsule can have up to
 512 parameters (`MidiLearn::maxControls`); `"cc": null` in the map means no default CC.
 
+## Optional extras
+
+A capsule can have more than `read`, `prepare` and `process`; the list is in a comment in
+`PluginProcessor.cpp` ("What a capsule may have"). Leaving one out costs nothing. One with
+`setTempo` is given the host's tempo before each `process`, when the host has one. One with
+`takeMoves` is asked after each `process` which parameters it wants set, and the plugin sets them
+as it does for a CC.
+
 ## State
 
 `getStateInformation` saves the parameter tree (root tag `PluginState`, `schemaVersion` 1)
 plus the learned MIDI mappings. `setStateInformation` rejects the whole state, keeping the
 current values, if the tag or schema version differs, a parameter appears twice, or a value
-is not a finite number in range. Unknown parameter ids are dropped.
+is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
+optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
 
 ## MIDI
 
