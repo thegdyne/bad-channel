@@ -73,7 +73,7 @@ People's projects depend on these, so they stay as released:
 | Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 27, `set(COMPANY_NAME ...)` |
 | AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 93, `AU_MAIN_TYPE` |
 | Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 38, `set(CAPSULE_DIR ...)` |
-| Release repo (for `install-mac.sh`) | `OWNER/REPO` placeholder | `scripts/install-mac.sh` | line 16, `RELEASE_REPO` |
+| Release repo, product name, version and AU codes (for `install-mac.sh`, which runs without the repo) | `OWNER/REPO` placeholder, and the values above | `scripts/install-mac.sh` | lines 16 to 19 |
 | CI repo (for `install-ci-build.sh`) | `OWNER/REPO` placeholder | `scripts/install-ci-build.sh` | line 22, `REPO` |
 | Agent App repo | `OWNER/REPO` placeholder | `scripts/agent-token.sh` | line 7, `REPO` |
 | MIDI map's plugin name (a label; the build does not read it) | `Plugin Starter` | `<capsule>/midi-map.json` | key `plugin` |
@@ -121,7 +121,7 @@ auval for pull requests and pushes to `main`. Each run keeps the macOS build as 
 
 Nothing releases automatically; a release is put together by hand:
 
-1. Set `VERSION` and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
+1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
 3. macOS: download the CI run's artifact for that commit and take the zip out of it.
 4. Windows (VST3 and Standalone, not signed): run the `Windows` workflow on `main` from the
@@ -129,4 +129,5 @@ Nothing releases automatically; a release is put together by hand:
    build, so try it on a Windows machine.
 5. Tag the commit `v<VERSION>`, push the tag, and publish a GitHub Release for it with these
    files attached. GitHub replaces the spaces in file names with dots
-   (`Plugin.Starter-0.1.0-macOS.zip`), which is the name `scripts/install-mac.sh` downloads.
+   (`Plugin.Starter-0.1.0-macOS.zip`), which is the name `scripts/install-mac.sh` downloads. The
+   installer works only once the release is published, not while it is a draft.
