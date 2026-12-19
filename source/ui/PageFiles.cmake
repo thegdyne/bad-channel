@@ -2,10 +2,16 @@
 # its own images/, fonts/ and so on. JUCE's binary data keeps only file names, so the paths go in
 # a generated header beside it, in the same order (source/PageFiles.h reads the two together).
 #
-# plugin_page_files(<target> <namespace> <dir> [extra file...])
+# plugin_page_files(<target> <namespace> <dir> [extra file...] [LIBRARIES <name>...])
+#
+# LIBRARIES adds the page/ folder of each source/library/<name>/, at library/<name>/page/. A page in
+# source/capsules/<name>/ui/ loads those files as ../../../library/<name>/page/lab.css: opened from
+# disk that is where they are, and in the plugin a browser drops the dots it can't follow, which
+# leaves /library/<name>/page/lab.css.
 #
 # Extra files come from elsewhere and go at the top of the folder. It makes the static library <target> with <namespace>.h (JUCE's) and <namespace>Paths.h.
 function(plugin_page_files target namespace dir)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "" "" "LIBRARIES")
     file(GLOB_RECURSE files CONFIGURE_DEPENDS RELATIVE "${dir}" "${dir}/*")
     list(FILTER files EXCLUDE REGEX "(^|/)\\.|\\.cmake$")   # .DS_Store and the like, and this file
     if(NOT files)
@@ -26,10 +32,23 @@ function(plugin_page_files target namespace dir)
         list(APPEND sources "${dir}/${file}")
         string(APPEND lines "    \"${file}\",\n")
     endforeach()
-    foreach(extra IN LISTS ARGN)
+    foreach(extra IN LISTS arg_UNPARSED_ARGUMENTS)
         get_filename_component(name "${extra}" NAME)
         list(APPEND sources "${extra}")
         string(APPEND lines "    \"${name}\",\n")
+    endforeach()
+    foreach(library IN LISTS arg_LIBRARIES)
+        set(shared "${CMAKE_CURRENT_SOURCE_DIR}/source/library/${library}/page")
+        file(GLOB_RECURSE files CONFIGURE_DEPENDS RELATIVE "${shared}" "${shared}/*")
+        list(FILTER files EXCLUDE REGEX "(^|/)\\.")
+        if(NOT files)
+            message(FATAL_ERROR "${shared}: no files. ${dir}/index.html loads them")
+        endif()
+        list(SORT files)
+        foreach(file IN LISTS files)
+            list(APPEND sources "${shared}/${file}")
+            string(APPEND lines "    \"library/${library}/page/${file}\",\n")
+        endforeach()
     endforeach()
 
     juce_add_binary_data(${target} HEADER_NAME "${namespace}.h" NAMESPACE ${namespace} SOURCES ${sources})
@@ -53,4 +72,17 @@ function(plugin_check_own_page dir)
     if(at EQUAL -1)
         message(FATAL_ERROR "${dir}/index.html: add <script type=\"module\" src=\"./plugin/plugin.js\"></script> to its <head>: it connects the page to the plugin")
     endif()
+endfunction()
+
+# The libraries <dir>/index.html loads files from, by name, into <out>.
+function(plugin_page_libraries out dir)
+    set(names "")
+    if(EXISTS "${dir}/index.html")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${dir}/index.html")
+        file(READ "${dir}/index.html" page)
+        string(REGEX MATCHALL "library/[A-Za-z0-9_-]+/page/" names "${page}")
+        list(TRANSFORM names REPLACE "^library/(.+)/page/$" "\\1")
+        list(REMOVE_DUPLICATES names)
+    endif()
+    set(${out} "${names}" PARENT_SCOPE)
 endfunction()

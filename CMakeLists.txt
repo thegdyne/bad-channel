@@ -129,12 +129,14 @@ target_include_directories(SharedCode INTERFACE "${CAPSULE_DIR}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/midi/MidiMap.cmake")
 plugin_midi_map(SharedCode "${CAPSULE_DIR}/midi-map.json" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-# The page in the plugin's window: the framework's files, and the capsule's whole ui/ folder.
+# The page in the plugin's window: the framework's files, and the capsule's whole ui/ folder with
+# the page/ folder of each library it uses (source/library/<name>/page/).
 include("${CMAKE_CURRENT_SOURCE_DIR}/source/ui/PageFiles.cmake")
 plugin_page_files(PluginUI PluginUI "${CMAKE_CURRENT_SOURCE_DIR}/source/ui"
     JUCE/modules/juce_gui_extra/native/typescript/webview-interop/dist/index.js)
 plugin_check_own_page("${CAPSULE_DIR}/ui")
-plugin_page_files(CapsulePage CapsulePage "${CAPSULE_DIR}/ui")
+plugin_page_libraries(CAPSULE_LIBRARIES "${CAPSULE_DIR}/ui")
+plugin_page_files(CapsulePage CapsulePage "${CAPSULE_DIR}/ui" LIBRARIES ${CAPSULE_LIBRARIES})
 
 # MacOS only: Cleans up folder and target organization on Xcode.
 pamplejuce_xcode_prettify()

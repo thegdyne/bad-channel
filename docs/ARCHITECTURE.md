@@ -86,6 +86,14 @@ are one gesture. Opened in a browser as a mock-up, the same file finds no `plugi
 `window.plugin` is undefined, so it runs alone. `plugin.js` also sets up MIDI learn (with its
 styles, `midi.css`) and the frame handshake. The page scales itself to the window.
 
+### Shared libraries
+
+Files that several capsules' pages use go in `source/library/<name>/page/`. A capsule's
+`index.html` loads them as `../../../library/<name>/page/<file>`, which works opened from disk and
+in the plugin. The build finds those names in `index.html` and embeds the `page/` folder of each
+library it names, and no others; one with no files stops the build. Only `index.html` is searched,
+so a library that a script or style sheet loads has to be named there too.
+
 ### Every page
 
 Each float parameter gets a `WebSliderRelay` (the framework's page gives it a rotary knob, `rotary.js`);
