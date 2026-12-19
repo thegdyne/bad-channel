@@ -6,6 +6,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <span>
 #include <utility>
@@ -43,7 +44,7 @@ constexpr int midiControllerOf (int slot) noexcept { return slot % midiControlle
 // (defaults that start on, mouse changes, project loads, one control on several pages).
 enum class MidiTarget
 {
-    continuous,   // knobs: 0..127 across the range; jumps to the incoming value
+    continuous,   // knobs: 0..127 across the range; jumps to the incoming value (but see turn())
     switch3,      // the pedal's 3-way switches: its values 0-1 / 2 / >2, or a button press steps and wraps
     choice,       // other named positions: 0..127 split evenly
     toggle,       // flips on each press (the value crossing from below 64 to 64 or above); the release is ignored
@@ -70,6 +71,8 @@ public:
     // against this (static_assert next to midiTargets in PluginProcessor.cpp); for more, add words.
     static constexpr std::size_t maskWords = 8;
     static constexpr std::size_t maxControls = 64 * maskWords;
+    // How much less a knob does while the capsule's fine button is held.
+    static constexpr float fineBy = 12.0f;
 
     struct Mapping
     {
@@ -78,7 +81,7 @@ public:
         bool operator== (const Mapping&) const = default;
     };
 
-    explicit MidiLearn (std::vector<MidiControl> controls) : targets (std::move (controls))
+    explicit MidiLearn (std::vector<MidiControl> controls) : targets (std::move (controls)), apart (targets.size())
     {
         defaultTarget.fill (-1);
         for (std::size_t i = 0; i < targets.size(); ++i)
@@ -183,9 +186,10 @@ public:
 
     //==============================================================================
     // Audio thread: one CC, in the order they arrive. current (target) is the control's
-    // value 0..1; set (target, value 0..1) changes it. channel 0..15.
-    template <typename Current, typename Set>
-    void handle (int channel, int controller, int value, Current&& current, Set&& set) noexcept
+    // value 0..1; set (target, value 0..1) changes it. channel 0..15. follow (target), if given,
+    // is the control to move in that one's place. fine: the fine button is held.
+    template <typename Current, typename Set, typename Follow = std::identity>
+    void handle (int channel, int controller, int value, Current&& current, Set&& set, Follow&& follow = {}, bool fine = false) noexcept
     {
         if (channel < 0 || channel >= midiChannels || controller < 0 || controller >= midiControllers)
             return;
@@ -193,7 +197,9 @@ public:
         const auto v = std::clamp (value, 0, 127);
         auto& last = previous[static_cast<std::size_t> (slot)];
         const auto before = static_cast<int> (last);
-        last = static_cast<std::uint8_t> (v);
+        last = static_cast<std::int8_t> (v);
+        if (mappingsChanged.load (std::memory_order_relaxed) && mappingsChanged.exchange (false))
+            std::fill (apart.begin(), apart.end(), std::uint8_t { 0 });
 
         // Learn: the first CC wins. It, and any more on the same CC, are not commands until
         // the message thread has installed the mapping.
@@ -214,14 +220,14 @@ public:
             {
                 const auto target = static_cast<int> (word * 64) + std::countr_zero (mask);
                 mask &= mask - 1;
-                move (target, v, before, current, set);
+                move (follow (target), v, before, fine, current, set);
             }
         }
         if (anyLearned)
             return;
         if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
             target >= 0 && (learnedTargets[wordOf (target)].load (std::memory_order_acquire) & bit (target)) == 0)
-            move (target, v, before, current, set);
+            move (follow (target), v, before, fine, current, set);
     }
 
 private:
@@ -253,6 +259,7 @@ private:
                 learnedMask[i][word].store (masks[i][word], std::memory_order_release);
         for (std::size_t word = 0; word < maskWords; ++word)
             learnedTargets[word].store (controls[word], std::memory_order_release);
+        mappingsChanged.store (true, std::memory_order_release);
     }
 
     // 0..1 for a CC value, by zone (MidiControl::zoneTops): the edge between zones k and k+1
@@ -274,15 +281,37 @@ private:
         return fromY + (1.0f - fromY) * (v - fromX) / (127.0f - fromX);
     }
 
-    template <typename Current, typename Set>
-    void move (int target, int value, int before, Current& current, Set& set) noexcept
+    // A knob sends where it is, not how far it moved. Normally its control goes there. With fine
+    // held the control moves from where it is, by a twelfth of what the knob did. The two are then
+    // apart, so that nothing jumps when fine is let go: the control goes on from where it is, at
+    // full speed, until the knob reaches either end. `before` is -1 for a knob not heard from yet.
+    template <typename Set>
+    void turn (int target, int value, int before, bool fine, float now, Set& set) noexcept
     {
+        const auto& control = targets[static_cast<std::size_t> (target)];
+        const auto place = [&] (int v) { return control.zoneTops.empty() ? static_cast<float> (v) / 127.0f : zonePosition (control.zoneTops, v); };
+        auto& isApart = apart[static_cast<std::size_t> (target)];
+        if (!fine && (isApart == 0 || value == 0 || value == 127))
+        {
+            isApart = 0;
+            set (target, place (value));
+            return;
+        }
+        isApart = 1;
+        if (before >= 0)
+            set (target, std::clamp (now + (place (value) - place (before)) / (fine ? fineBy : 1.0f), 0.0f, 1.0f));
+    }
+
+    template <typename Current, typename Set>
+    void move (int target, int value, int last, bool fine, Current& current, Set& set) noexcept
+    {
+        const auto before = std::max (last, 0);
         const auto& control = targets[static_cast<std::size_t> (target)];
         const auto now = static_cast<float> (current (target));
         switch (control.kind)
         {
             case MidiTarget::continuous:
-                set (target, control.zoneTops.empty() ? static_cast<float> (value) / 127.0f : zonePosition (control.zoneTops, value));
+                turn (target, value, last, fine, now, set);
                 return;
             case MidiTarget::switch3:
             {
@@ -333,8 +362,12 @@ private:
     std::array<std::atomic<std::uint64_t>, maskWords> learnedTargets {};
     std::atomic<int> armedSlot { notArmed };   // notArmed, waitingForCc, or the CC caught
 
-    // Audio thread only: each CC's last value, to tell a button press from a turn.
-    std::array<std::uint8_t, midiSlots> previous {};
+    std::atomic<bool> mappingsChanged { false };   // learned, forgotten or loaded: knobs line up again
+
+    // Audio thread only: each CC's last value, to tell a button press from a turn (-1 before the
+    // first), and whether fine moves have left a control apart from its knob (turn()).
+    std::array<std::int8_t, midiSlots> previous = [] { std::array<std::int8_t, midiSlots> none {}; none.fill (-1); return none; }();
+    std::vector<std::uint8_t> apart;
 
     // Message thread.
     mutable std::mutex mutex;

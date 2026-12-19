@@ -59,6 +59,11 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 controls per channel and CC. `PluginProcessor` owns it, calls `handle` for each CC on the
 audio thread, and `takeLearned` on a 10 ms message-thread timer.
 
+A capsule whose page shows one control for several parameters lists them in `midiShared`, with the
+stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
+one that is picked. While a capsule's `midiFine` parameter (a bool) is on, CCs move knobs finely
+(`MidiLearn::turn`).
+
 ## UI
 
 `PluginEditor` is a `WebBrowserComponent` serving pages from binary data. The build embeds every

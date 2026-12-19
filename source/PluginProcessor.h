@@ -86,6 +86,10 @@ private:
     juce::AudioProcessorValueTreeState parameters;
     // (parameter table entry, its atomic value), built once in the constructor.
     std::vector<std::pair<const void*, const std::atomic<float>*>> values;
+    // For each parameter, the ones a CC for it may move instead, by the selector's position (a
+    // capsule's midiShared); empty for most.
+    std::vector<std::vector<int>> sharedTargets;
+    const void* sharedSelector = nullptr;
     capsule::Capsule dsp;
     engine::MidiLearn learn;
 

@@ -20,6 +20,15 @@ mappings", gives the defaults back.
 Your host's own controller mapping and automation always work too, since every control is a
 host parameter.
 
+## Fine control
+
+A plugin may have a fine button (`midiFine` in its capsule; the example has none). While it is
+held, a knob on your controller moves its control 12 times less, like Shift with the mouse. Use a
+momentary button.
+
+When you let go nothing jumps: the control goes on from where it is, at full speed, and lines up
+with the knob again when the knob reaches either end.
+
 ## Bitwig (Linux)
 
 1. In Bitwig Settings > Controllers, add a Generic controller on your MIDI input. Set Remote

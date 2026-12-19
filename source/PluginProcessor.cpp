@@ -167,6 +167,11 @@ namespace
 // What a capsule may have besides read, prepare and process:
 //   static constexpr double tailSeconds            how long it sounds after its input stops
 //   static constexpr std::array<const char*> notSaved   controls a project doesn't save
+//   static constexpr midiSelector, midiShared      controls that share a CC: midiShared has lists of
+//                                                  parameter ids, and midiSelector (a stepped
+//                                                  parameter) says which of each list a CC moves
+//   static constexpr midiFine                      a bool parameter: while it is on, CCs move knobs
+//                                                  finely (engine/MidiLearn.h)
 //   void setTempo (beats per minute)               the host's tempo, before each process
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
@@ -175,6 +180,10 @@ template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
 template <typename C>
 concept HasUnsaved = requires { C::notSaved.begin(); };
+template <typename C>
+concept SharesMidi = requires { C::midiShared.begin(); C::midiSelector->id; };
+template <typename C>
+concept HasMidiFine = requires { C::midiFine->id; };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
 template <typename C>
@@ -198,6 +207,34 @@ bool savedIn (const juce::String& id)
         return std::none_of (C::notSaved.begin(), C::notSaved.end(), [&] (const char* other) { return id == other; });
     else
         return juce::ignoreUnused (id), true;
+}
+
+template <typename C, typename IndexOf>
+const void* shareMidi (std::vector<std::vector<int>>& targets, IndexOf&& indexOf)
+{
+    if constexpr (SharesMidi<C>)
+    {
+        for (const auto& list : C::midiShared)
+        {
+            std::vector<int> indices;
+            for (const auto* id : list)
+                indices.push_back (indexOf (id));
+            for (const auto index : indices)
+                targets[static_cast<std::size_t> (index)] = indices;
+        }
+        return C::midiSelector;
+    }
+    else
+        return juce::ignoreUnused (targets, indexOf), nullptr;
+}
+
+template <typename C>
+constexpr const void* midiFineOf()
+{
+    if constexpr (HasMidiFine<C>)
+        return C::midiFine;
+    else
+        return nullptr;
 }
 
 template <typename C>
@@ -247,6 +284,8 @@ PluginProcessor::PluginProcessor()
         add (p);
     for (const auto* p : capsule::param::bools)
         add (p);
+    sharedTargets.resize (static_cast<std::size_t> (getParameters().size()));
+    sharedSelector = shareMidi<capsule::Capsule> (sharedTargets, [this] (const char* id) { return parameterIndex (id); });
     startTimer (10);
 }
 
@@ -407,12 +446,21 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
 {
     // Raw bytes, so nothing is built or allocated: a CC is 0xBn, controller, value.
     const auto& all = getParameters();
+    constexpr auto fine = midiFineOf<capsule::Capsule>();
     for (const auto meta : midi)
         if (meta.numBytes >= 3 && (meta.data[0] & 0xf0) == 0xb0)
             learn.handle (
                 meta.data[0] & 0x0f, meta.data[1] & 0x7f, meta.data[2] & 0x7f,
                 [&] (int index) { return all.getUnchecked (index)->getValue(); },
-                [&] (int index, float value) { setFromAudioThread (*all.getUnchecked (index), value); });
+                [&] (int index, float position) { setFromAudioThread (*all.getUnchecked (index), position); },
+                [&] (int index) {
+                    const auto& shared = sharedTargets[static_cast<std::size_t> (index)];
+                    if (shared.empty())
+                        return index;
+                    const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
+                    return shared[static_cast<std::size_t> (at)];
+                },
+                fine != nullptr && value (fine) > 0.5f);
 }
 
 PluginProcessor::~PluginProcessor() = default;
