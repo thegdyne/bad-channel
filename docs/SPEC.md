@@ -31,21 +31,21 @@ learn has caught, and it answers the UI (arm, cancel, forget, list). The audio-t
 is lock-free and does not allocate.
 
 **Default map.** The capsule's `midi-map.json` (`source/capsules/<name>/midi-map.json`) gives
-every host parameter one default CC, which works on any channel. The configure step stops if the file is malformed: `channel` must be `all`,
+every host parameter one default CC, which works on any channel, or none (`"cc": null`). The configure step stops if the file is malformed: `channel` must be `all`,
 `message` must be `cc`, each kind must be one of `continuous`, `toggle`, `trigger` or
 `choice`, each CC must be 0 to 127, no id or CC may appear twice, a choice needs at least two
 `options`, `values: "pedal"` is allowed only on a choice, and `reaction` may only be
 `continuous` on a choice or `momentary` on a toggle or trigger. The build then stops if the
 map and the parameter table disagree: every parameter needs an entry of a matching kind
 (a float knob `continuous`, a stepped knob a `choice` with the same number of options, an
-on/off control a `toggle` or `trigger`), and there must be no entry left over. At most 64
+on/off control a `toggle` or `trigger`), and there must be no entry left over. At most 512
 controls.
 
 **How a CC moves each kind of control.**
 
 | Kind | Reaction |
 |---|---|
-| continuous | Value 0 to 127 maps linearly across the range; the control jumps to it (no pickup) |
+| continuous | Value 0 to 127 maps linearly across the range; the control jumps to it (no pickup). While a capsule's fine button (`midiFine`) is held, it moves from where it is, 12 times less; after that it goes on from there at full speed until the knob reaches either end |
 | choice | 0 to 127 split evenly between the positions |
 | choice, `values: "pedal"` | 0 to 1, 2, above 2 pick the three positions; a press (0 then 127) steps to the next and wraps; the release (127 then 0) is ignored |
 | toggle | Flips on each press: the value crossing from below 64 to 64 or above. The release is ignored |
