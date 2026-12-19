@@ -30,6 +30,10 @@ public:
     explicit WebParameterSync (std::function<void()> markFrameIn = {}) : markFrame (std::move (markFrameIn)) {}
     ~WebParameterSync() override { stopTimer(); }
 
+    // Also sends whatever else changed, as part of the frame: called with true when the last
+    // frame was never answered, so may not have arrived. Returns how many things it sent.
+    std::function<int (bool)> sendMore;
+
     void start() { startTimerHz (framesPerSecond); }
 
     // Links a parameter to a control on the page. Message thread.
@@ -96,6 +100,7 @@ public:
         const auto now = juce::Time::getMillisecondCounter();
         if (awaitingPage && now - frameSentAt < resendAfterMs)
             return 0;
+        const bool unanswered = awaitingPage;
         int sent = 0;
         for (auto& entry : entries)
         {
@@ -105,6 +110,8 @@ public:
             entry->send (entry->latest);
             ++sent;
         }
+        if (sendMore)
+            sent += sendMore (unanswered);
         if (sent > 0 && markFrame)
         {
             awaitingPage = true;

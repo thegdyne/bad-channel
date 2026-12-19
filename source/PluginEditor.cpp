@@ -69,6 +69,12 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                                             [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
                                                 completion (args.size() < 2 ? juce::var() : owner.positionForText (args[0].toString(), args[1].toString()));
                                             })
+                       // The page is ready for live values, and has none yet (plugin.js).
+                       .withEventListener ("pluginLiveWanted",
+                                           [this] (const juce::var&) {
+                                               pageWantsLive = true;
+                                               liveSent.clear();
+                                           })
                        // The page has handled the last frame of parameter values (WebParameterSync).
                        .withEventListener ("pluginFrameHandled",
                                            [this] (const juce::var&) {
@@ -134,6 +140,7 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
         sync->addSlider (*controls[i], *relays[i]);
     for (std::size_t i = 0; i < toggles.size(); ++i)
         sync->addToggle (*toggles[i], *toggleRelays[i]);
+    sync->sendMore = [this, &owner] (bool unanswered) { return sendLive (owner, unanswered); };
     sync->start();
 
     // The page is drawn at the capsule's design size (capsule::editorWidth and editorHeight,
@@ -145,6 +152,30 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
     getConstrainer()->setFixedAspectRatio (static_cast<double> (width) / height);
     setSize (width, height);
     browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
+}
+
+int PluginEditor::sendLive (PluginProcessor& owner, bool all)
+{
+    if (!pageWantsLive)
+        return 0;
+    if (all)
+        liveSent.clear();
+    auto changes = std::make_unique<juce::DynamicObject>();
+    for (auto& [name, list] : owner.liveValues())
+    {
+        auto& sent = liveSent[name];
+        if (sent == list)
+            continue;
+        juce::Array<juce::var> numbers;
+        for (const auto number : list)
+            numbers.add (std::round (static_cast<double> (number) * 10000.0) / 10000.0);
+        changes->setProperty (name, numbers);
+        sent = std::move (list);
+    }
+    const auto count = changes->getProperties().size();
+    if (count > 0)
+        browser->emitEventIfBrowserIsVisible ("pluginLive", juce::var (changes.release()));
+    return count;
 }
 
 void PluginEditor::resized()

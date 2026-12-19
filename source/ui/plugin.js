@@ -28,6 +28,13 @@ window.addEventListener("pointerdown", event => {
 for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, gestures.release, { capture: true });
 window.addEventListener("blur", gestures.release);   // the window's own, not a control's
 
+const live = {};
+const liveListeners = new Set();
+window.__JUCE__.backend.addEventListener("pluginLive", changes => {
+  Object.assign(live, changes);
+  for (const listener of liveListeners) listener(live, Object.keys(changes));
+});
+
 window.plugin = {
   // PRODUCT_NAME in CMakeLists.txt.
   productName,
@@ -45,6 +52,13 @@ window.plugin = {
   // for another parameter.
   tag(id, element) {
     element.dataset.param = id;
+  },
+  // Calls fn (values, changed) about 30 times a second while the plugin has something new to
+  // show: meters, a waveform, playheads. `values` has the latest of every list of numbers the
+  // capsule's live() sends, by name; `changed` is the names that are new this time.
+  onLive(fn) {
+    liveListeners.add(fn);
+    if (liveListeners.size === 1) window.__JUCE__.backend.emitEvent("pluginLiveWanted", {});
   },
   // The plugin's own readout ("340 ms") and its reading of typed text (plugin-text.js).
   text: pluginText,

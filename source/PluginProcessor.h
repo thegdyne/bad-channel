@@ -53,6 +53,10 @@ public:
     // ...and the position (0..1) for a value typed in those terms: -1 if the text matches
     // nothing, void if the control has no readout.
     juce::var positionForText (const juce::String& id, const juce::String& text) const;
+    // What the capsule shows on its page besides its controls (its live()): meters, a waveform,
+    // playheads. Named lists of numbers. Message thread; the editor asks at the frame rate.
+    using LiveValues = std::vector<std::pair<juce::String, std::vector<float>>>;
+    LiveValues liveValues();
     // False for a control the capsule lists in notSaved: a project neither saves nor loads it.
     static bool isSaved (const juce::String& id);
     // Installs a mapping MIDI learn has caught. Message thread, on a 10 ms timer; public so

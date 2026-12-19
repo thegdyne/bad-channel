@@ -113,6 +113,15 @@ frame waits for the page's `pluginFrameHandled`. MIDI learn is native functions 
 framework's page is drawn at the capsule's size (`capsule::editorWidth` and `editorHeight` in `Capsule.h`; 360 x 280
 for the example), the window opens at that size, and it scales and resizes at that aspect ratio.
 
+### Live values
+
+A capsule can show more than its controls (meters, a waveform, playheads) by having
+`live (out)` in its `Capsule`: it calls `out (name, span of floats)` for each list, on the
+message thread, reading atomics its `process` writes. `WebParameterSync` asks for them with
+each frame (30 a second), and `PluginEditor::sendLive` sends the lists that changed, rounded to
+4 decimals. The page gets them with `plugin.onLive((values, changed) => ...)`. Nothing is sent
+until the page asks, and everything is sent again after a frame the page never answered.
+
 ## Typed values
 
 Every knob (float or stepped parameter) has a readout, and a value can be typed into it in

@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "WebParameterSync.h"
+#include <map>
 
 class PluginProcessor;
 
@@ -13,6 +14,11 @@ public:
     void resized() override;
 
 private:
+    // The capsule's live values that changed since the page last had them (PluginProcessor::liveValues).
+    int sendLive (PluginProcessor&, bool all);
+
+    bool pageWantsLive = false;
+    std::map<juce::String, std::vector<float>> liveSent;
     std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;
     std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;
     std::unique_ptr<juce::WebBrowserComponent> browser;

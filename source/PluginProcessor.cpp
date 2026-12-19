@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <concepts>
 #include <locale>
+#include <span>
 #include <sstream>
 
 namespace
@@ -169,6 +170,7 @@ namespace
 //   void setTempo (beats per minute)               the host's tempo, before each process
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
+//   void live (out)                                calls out (name, span of floats) for its page
 template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
 template <typename C>
@@ -177,6 +179,8 @@ template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
 template <typename C>
 concept MovesControls = requires (C& c) { c.takeMoves ([] (const auto&, float) {}); };
+template <typename C>
+concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
 
 template <typename C>
 constexpr double tailOf()
@@ -217,6 +221,15 @@ void passMoves (C& c, Set&& set) noexcept
         c.takeMoves (set);
     else
         juce::ignoreUnused (c, set);
+}
+
+template <typename C>
+void collectLive (C& c, PluginProcessor::LiveValues& values)
+{
+    if constexpr (ShowsLive<C>)
+        c.live ([&] (const char* name, std::span<const float> list) { values.emplace_back (name, std::vector<float> (list.begin(), list.end())); });
+    else
+        juce::ignoreUnused (c, values);
 }
 }
 
@@ -439,6 +452,13 @@ bool PluginProcessor::isMidiEffect() const
 double PluginProcessor::getTailLengthSeconds() const { return tailOf<capsule::Capsule>(); }
 
 bool PluginProcessor::isSaved (const juce::String& id) { return savedIn<capsule::Capsule> (id); }
+
+PluginProcessor::LiveValues PluginProcessor::liveValues()
+{
+    LiveValues list;
+    collectLive (dsp, list);
+    return list;
+}
 
 int PluginProcessor::getNumPrograms()
 {
