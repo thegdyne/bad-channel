@@ -59,7 +59,8 @@
   .section .side { flex: 0 0 140px; display: flex; flex-direction: column; gap: 10px; }
   #capsPart .side { flex-basis: 144px; gap: 14px; }
   .section .controls.faders { flex: 1; min-width: 0; gap: 4px; justify-content: space-between; }
-  .section .fader-ctrl { min-width: 56px; }
+  /* Equal columns whatever is in them, so a name turning into its value, or 9% into 100%, moves nothing. */
+  .section .controls.faders .fader-ctrl { flex: 1 1 0; min-width: 0; }
   #capRow { display: grid; grid-template-columns: auto auto; gap: 12px; }
   #outputStack { margin: auto 0; display: flex; flex-direction: column; gap: 28px; }
 </style>
@@ -175,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "cap_leak",     name: "Leak",     min: 0, max: 1, def: 0.25,  unit: "%", cc: 56 },
     { id: "cap_bangs",    name: "Bangs",    min: 0, max: 1, def: 0.15, unit: "%", cc: 57 },
     { id: "damage",       name: "Damage",   min: 0, max: 1, def: 0.5,  unit: "%", cc: 58 },
-    { id: "mix",          name: "Degrade Mix",      min: 0, max: 1, def: 1,    unit: "%", cc: 59 },
+    { id: "mix",          name: "Mix",      min: 0, max: 1, def: 1,    unit: "%", cc: 59 },
 
     { id: "output",       name: "Output",   min: -24, max: 12, def: 0, unit: "dB", cc: 27 },
 
