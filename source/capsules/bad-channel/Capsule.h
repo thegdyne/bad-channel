@@ -17,9 +17,9 @@
 // dying capacitors (Degrade.h), then Output and a safety limiter. The page is ui/index.html.
 namespace capsule
 {
-// The window's opening size, 0.76 of the page's stage (1240 x 1003): the page scales itself to fit.
+// The window's opening size, 0.76 of the page's stage (1240 x 1017): the page scales itself to fit.
 inline constexpr int editorWidth = 942;
-inline constexpr int editorHeight = 762;
+inline constexpr int editorHeight = 773;
 
 // What each Flavour sets its preamp's knobs to, in the order of ftKnobs and ebKnobs, then the 8-bus's Low Cut and
 // EQ In. The page gets these from live(), so this is the only copy.

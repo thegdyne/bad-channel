@@ -12,22 +12,21 @@
 <script src="../../../library/rumination-lab/page/lab.js"></script>
 <style>
   /* The panel. Its boxes are drawn in faceplate.png: ../panel.json has the same numbers. */
-  .stage { width: 1240px; height: 1003px; background-image: url("./assets/faceplate.png"); }
+  .stage { width: 1240px; height: 1017px; background-image: url("./assets/faceplate.png"); }
   .stage > * { position: absolute; }
   .top { left: 50px; width: 1140px; top: 16px; height: 34px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .top .right { justify-self: end; display: flex; align-items: center; gap: 12px; }
   .top .pill-ctrl { min-width: 64px; }
-  #meter { width: 110px; }
+  #meter { width: 100%; }
   .screen { left: 50px; top: 64px; width: 1140px; height: 205px; padding: 8px; }   /* the brass frame is in faceplate.png */
   #scope { display: block; width: 100%; height: 100%; }
   .box { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 16px; }
   #plateSwitch { left: 50px; top: 283px; width: 306px; height: 302px; }
   #plate4T { left: 370px; top: 283px; width: 340px; height: 302px; }
   #plate8B { left: 724px; top: 283px; width: 466px; height: 302px; }
-  #plateDegrade { left: 50px; top: 599px; width: 1140px; height: 62px; flex-direction: row; align-items: center; gap: 16px; padding: 0 24px; }
-  #plateTape { left: 50px; top: 675px; width: 590px; height: 304px; }
-  #plateCaps { left: 654px; top: 675px; width: 350px; height: 304px; }
-  #plateAll { left: 1018px; top: 675px; width: 172px; height: 304px; }
+  /* Degrade is one unit: everything its switch turns on and off is inside it. Output isn't, so it stands apart. */
+  #plateDegrade { left: 50px; top: 607px; width: 1002px; height: 386px; gap: 14px; padding: 20px 16px 16px; }
+  #plateOutput { left: 1066px; top: 607px; width: 124px; height: 386px; align-items: stretch; padding: 14px 16px 16px; }
   /* As in the sketch (library, sketch.css). */
   .controls { display: flex; justify-content: space-around; align-items: center; gap: 12px; flex-wrap: wrap; }
   .controls .ctrl, .controls .fader-ctrl { min-width: 74px; }
@@ -40,18 +39,29 @@
   #preampSwitch { margin: auto 0; }
   #preampSwitch .choice-row { width: 100%; }
   #preampSwitch .pill-btn { height: 62px; font-size: 17px; border-radius: 11px; }
-  #degradeSwitch { flex: 0 0 190px; }
+  .unit-head { display: flex; align-items: center; gap: 16px; padding: 0 4px; height: 34px; }
+  .unit-head .section-label { font-size: 15px; }
+  #degradeSwitch { flex: 0 0 180px; }
+  #presets { flex: 1; display: flex; align-items: center; gap: 12px; }
+  #presets .section-label { font-size: 11.5px; }
   #presetSwitch { flex: 1; }
-  #presetReset { flex: 0 0 110px; }
-  #plateDegrade .pill-btn { height: 34px; font-size: 13px; }
-  .section { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 250px; }
-  .section .side { flex: 0 0 150px; display: flex; flex-direction: column; gap: 10px; }
-  #plateCaps .side { flex-basis: 144px; gap: 14px; }
+  #presetReset { flex: 0 0 92px; }
+  .unit-head .pill-btn { height: 34px; font-size: 13px; }
+  .unit-body { display: flex; justify-content: space-between; }
+  .inset {
+    border-radius: 8px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; background: rgba(8,5,2,0.4);
+    box-shadow: inset 4px 5px 10px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,225,175,0.15);
+  }
+  #tapePart { width: 490px; }
+  #capsPart { width: 310px; }
+  #allPart { width: 146px; }
+  .section { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 250px; }
+  .section .side { flex: 0 0 140px; display: flex; flex-direction: column; gap: 10px; }
+  #capsPart .side { flex-basis: 144px; gap: 14px; }
   .section .controls.faders { flex: 1; min-width: 0; gap: 4px; justify-content: space-between; }
+  .section .fader-ctrl { min-width: 56px; }
   #capRow { display: grid; grid-template-columns: auto auto; gap: 12px; }
-  #plateAll .section { flex-direction: column; gap: 0; }
-  #plateAll .controls.faders { flex: 0 0 158px; width: 100%; gap: 8px; }
-  #plateAll .fader-ctrl { min-width: 62px; }
+  #outputStack { margin: auto 0; display: flex; flex-direction: column; gap: 28px; }
 </style>
 </head>
 <body>
@@ -61,7 +71,7 @@
     <div class="top">
       <div class="subbrand">Rumination Lab</div>
       <div class="nameplate picture"><img src="./assets/nameplate.png" alt="Bad Channel"></div>
-      <div class="right"><div id="fineButton"></div><div id="meter" title="Output, left and right, -60 to 0 dB"></div></div>
+      <div class="right"><div id="fineButton"></div></div>
     </div>
 
     <div class="screen"><canvas id="scope" width="2360" height="400"></canvas></div>
@@ -85,40 +95,50 @@
     </div>
 
     <div class="box" id="plateDegrade">
-      <div class="section-label"><span>Degrade</span></div>
-      <div id="degradeSwitch"></div>
-      <div class="section-label"><span>Presets</span></div>
-      <div id="presetSwitch"></div>
-      <div id="presetReset"></div>
-    </div>
-    <div class="box" id="plateTape">
-      <div class="section-label"><span>Tape</span><span id="tapeState"></span></div>
-      <div class="section">
-        <div class="side">
-          <div id="tapeSwitch"></div>
-          <div class="section-label" style="margin-top: 14px;"><span>Noise Reduction</span></div>
-          <div id="noiseRedSwitch"></div>
-          <div class="section-label" style="margin-top: 14px;"><span>Tape Speed</span></div>
-          <div id="speedSwitch"></div>
+      <div class="unit-head">
+        <div class="section-label"><span>Degrade</span></div>
+        <div id="degradeSwitch"></div>
+        <div id="presets">
+          <div class="section-label"><span>Presets</span></div>
+          <div id="presetSwitch"></div>
+          <div id="presetReset"></div>
         </div>
-        <div class="controls faders" id="tapeFaders"></div>
+      </div>
+      <div class="unit-body">
+        <div class="inset" id="tapePart">
+          <div class="section-label" id="tapeLabel"><span>Tape</span><span id="tapeState"></span></div>
+          <div class="section">
+            <div class="side">
+              <div id="tapeSwitch"></div>
+              <div class="section-label" id="noiseRedLabel" style="margin-top: 14px;"><span>Noise Reduction</span></div>
+              <div id="noiseRedSwitch"></div>
+              <div class="section-label" id="speedLabel" style="margin-top: 14px;"><span>Tape Speed</span></div>
+              <div id="speedSwitch"></div>
+            </div>
+            <div class="controls faders" id="tapeFaders"></div>
+          </div>
+        </div>
+        <div class="inset" id="capsPart">
+          <div class="section-label" id="capsLabel"><span>Capacitors</span><span id="capsState"></span></div>
+          <div class="section">
+            <div class="side">
+              <div id="capsSwitch"></div>
+              <div id="capRow"></div>
+              <div id="bangSwitch"></div>
+            </div>
+            <div class="controls faders" id="capsFaders"></div>
+          </div>
+        </div>
+        <div class="inset" id="allPart">
+          <div class="section-label" id="allLabel"><span>Overall</span></div>
+          <div class="section"><div class="controls faders" id="allFaders"></div></div>
+        </div>
       </div>
     </div>
-    <div class="box" id="plateCaps">
-      <div class="section-label"><span>Capacitors</span><span id="capsState"></span></div>
-      <div class="section">
-        <div class="side">
-          <div id="capsSwitch"></div>
-          <div id="capRow"></div>
-          <div id="bangSwitch"></div>
-        </div>
-        <div class="controls faders" id="capsFaders"></div>
-      </div>
-    </div>
-    <div class="box" id="plateAll">
-      <div class="section-label"><span>Overall</span></div>
-      <div class="section">
-        <div class="controls faders" id="allFaders"></div>
+    <div class="box" id="plateOutput">
+      <div class="section-label"><span>Output</span></div>
+      <div id="outputStack">
+        <div id="meter" title="Output, left and right, -60 to 0 dB"></div>
         <div class="controls" id="outputKnob"></div>
       </div>
     </div>
@@ -292,21 +312,34 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("ftRoute").textContent = ["In use", "Not in use", "1st: feeds the 8-Bus"][pre];
     document.getElementById("ebRoute").textContent = ["Not in use", "In use", "2nd: fed by the 4-Track"][pre];
   };
-  // The same for Degrade, and for its two sections: each has its own switch, and does nothing while either is off.
-  const dim = (ids, on) => { for (const id of ids) document.getElementById(id).style.opacity = on ? "1" : "0.42"; };
+  // Degrade is one unit. Off, all of it is dimmed but its own switch, and its parts say how to start them. On, each part
+  // is dimmed if it isn't in use. Presets can be picked either way, ready for when it goes on.
+  const dim = (ids, opacity) => { for (const id of ids) document.getElementById(id).style.opacity = opacity; };
   const dimDegrade = () => {
-    const on = c.degrade.isOn(), tape = c.tape_on.isOn(), caps = c.caps_on.isOn();
-    degradeButton.text(on ? "Degrade is On" : "Degrade is Off");
-    tapeButton.text(tape ? "Tape is On" : "Tape is Off");
-    capsButton.text(caps ? "Caps are On" : "Caps are Off");
-    const state = part => (part ? (on ? "In use" : "Degrade is off") : "Not in use");
-    document.getElementById("tapeState").textContent = state(tape);
-    document.getElementById("capsState").textContent = state(caps);
-    dim(["tapeSwitch", "capsSwitch"], on);
-    dim(["noiseRedSwitch", "speedSwitch", "tapeFaders"], on && tape);
-    dim(["capRow", "bangSwitch", "capsFaders"], on && caps);
-    dim(["allFaders"], on && (tape || caps));
+    const on = c.degrade.isOn(), tape = on && c.tape_on.isOn(), caps = on && c.caps_on.isOn();
+    const seen = is => (is ? "1" : "0.42");
+    degradeButton.text(on ? "Degrade is On" : "Turn Degrade On");
+    tapeButton.text(tape ? "Tape is On" : "Turn Tape On");
+    capsButton.text(caps ? "Caps are On" : "Turn Caps On");
+    tapeButton.lit(tape);
+    capsButton.lit(caps);
+    document.getElementById("tapeState").textContent = tape ? "In use" : "Not in use";
+    document.getElementById("capsState").textContent = caps ? "In use" : "Not in use";
+    dim(["presets"], seen(on));
+    dim(["tapeLabel", "noiseRedLabel", "noiseRedSwitch", "speedLabel", "speedSwitch", "tapeFaders"], seen(tape));
+    dim(["capsLabel", "capRow", "bangSwitch", "capsFaders"], seen(caps));
+    dim(["allLabel", "allFaders"], seen(tape || caps));
+    dim(["tapeSwitch", "capsSwitch"], on ? "1" : "0.7");
   };
+  // With Degrade off, "Turn Tape On" has to be heard, so it turns Degrade on too. The same for the caps.
+  for (const [id, part] of [["tapeSwitch", c.tape_on], ["capsSwitch", c.caps_on]]) {
+    document.getElementById(id).addEventListener("pointerdown", event => {
+      if (event.button !== 0 || event.ctrlKey || c.degrade.isOn()) return;
+      event.stopPropagation();   // the button itself would flip it
+      part.setNormalisedValue(1);
+      c.degrade.setNormalisedValue(1);
+    }, { capture: true });
+  }
   for (const control of [c.degrade, c.tape_on, c.caps_on]) control.valueChangedEvent.addListener(dimDegrade);
   dimDegrade();
   c.preamp.valueChangedEvent.addListener(dimUnused);
@@ -648,7 +681,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     scopeCtx.fillStyle = sc.degOn ? "rgba(251, 113, 133, 0.95)" : "rgba(251, 113, 133, 0.4)";
-    scopeCtx.fillText("DEGRADE " + (sc.degOn ? "ON" : "OFF") + "  TAPE " + (sc.tape ? "ON" : "OFF") + "  CAPS " + (sc.capsOn ? "ON" : "OFF") + "  DMG " + Math.round(sc.dmg * 100) + "%", w - 355, 22);
+    scopeCtx.fillText(sc.degOn ? "DEGRADE ON  TAPE " + (sc.tape ? "ON" : "OFF") + "  CAPS " + (sc.capsOn ? "ON" : "OFF") + "  DMG " + Math.round(sc.dmg * 100) + "%" : "DEGRADE OFF", w - 355, 22);
   }
 
 
