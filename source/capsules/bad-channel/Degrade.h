@@ -42,7 +42,6 @@ public:
         fastYStep = stepAt (0.004, rate);
         wowStep = stepAt (0.0015, rate);
         flutterStep = stepAt (0.005, rate);
-        followStep = stepAt (0.002, rate);
         chokeStep = stepAt (0.00065, rate);
         compStep = stepAt (0.004, rate);
         brokenStep = stepAt (0.0009, rate);
@@ -81,7 +80,7 @@ public:
         }
         stirSlow = stirFast = 0.0;
         slowX = slowY = fastX = fastY = wow = flutter = scrape = snag = 0.0;
-        follow = comp = 0.0;
+        comp = 0.0;
         pump = 1.0;
         bangEnv = bangLevel = bangPhase = 0.0;
         choke = chokeTo = 1.0;
@@ -150,7 +149,6 @@ public:
             calmCaps();
 
         const auto heard = std::max (std::abs (clean.left), std::abs (clean.right));
-        follow += (heard - follow) * followStep;
         chargeUp (heard);
         const auto thump = nextThump() * capsMix;
         const auto hold = 1.0 + (choke - 1.0) * capsMix;
@@ -442,7 +440,7 @@ private:
 
     double rate = 48000.0, centre = 480.0, noiseLevel = 1.0;
     double tickStep = 0.04, softStep = 0.01, onStep = 0.004, slowXStep = 0.0005, slowYStep = 0.0008, fastXStep = 0.003, fastYStep = 0.004;
-    double wowStep = 0.0015, flutterStep = 0.005, followStep = 0.002, chokeStep = 0.00065, compStep = 0.004, brokenStep = 0.0009;
+    double wowStep = 0.0015, flutterStep = 0.005, chokeStep = 0.00065, compStep = 0.004, brokenStep = 0.0009;
     double scrapeStep = 0.016, dropStep = 0.0008, chargeStep = 1.0, snagKeep = 0.9992, slowCalm = 0.98, fastCalm = 0.97, showFall = 0.99;
 
     bool on = false, tapeOn = true, capsOn = false;
@@ -460,7 +458,7 @@ private:
     std::uint32_t random = 1;
     std::array<double, 4> charge {};
     double bangEnv = 0.0, bangLevel = 0.0, bangPhase = 0.0, bangHz = 65.0, bangKeep = 0.999, choke = 1.0, chokeTo = 1.0;
-    double follow = 0.0, comp = 0.0, pump = 1.0;
+    double comp = 0.0, pump = 1.0;
     int dropIn = 0;
 
     std::array<Side, 2> sides;
