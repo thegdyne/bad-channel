@@ -63,7 +63,8 @@ public:
             side = Side {};
             side.wet.assign (length, 0.0);
             side.dry.assign (length, 0.0);
-            side.hissHigh.highPass1 (rate, 1000.0);
+            side.hissHigh.highPass1 (rate, 500.0);
+            side.grainLow.lowPass (rate, 900.0, 0.7);
             side.dropLow.lowPass (rate, 1800.0, 0.7);
             side.level.highPass (rate, 24.0, 0.7);
         }
@@ -97,7 +98,7 @@ public:
         for (auto* g : amounts())
             g->jump();
         shape();
-        for (auto* g : { &tapeIn, &tapeOut, &hissLevel, &mix })
+        for (auto* g : { &tapeIn, &tapeOut, &hissLevel, &grainLevel, &mix })
             g->jump();
     }
 
@@ -157,11 +158,16 @@ public:
         // Leak: the bass drains away and comes back, and the bias pulls the clipping off centre.
         auto fry = 0.0;
         if (leakAmount > 0.0)
-            fry = fryLow.tick (noise() * noiseLevel * leakAmount * 0.12 * std::max (0.0, fastX + 0.2));
+        {
+            // The tape drive would turn it up into a steady roar, so it goes in quieter by as much.
+            const auto pushed = 1.0 + (std::max (1.0, tapeIn.now * tapeOut.now) - 1.0) * tapeMix;
+            fry = fryLow.tick (noise() * noiseLevel * leakAmount * 0.12 * std::max (0.0, fastX + 0.2)) / pushed;
+        }
         const auto bias = slowY * leakAmount * 0.9 * capsMix;
         tapeIn.tick (softStep);
         tapeOut.tick (softStep);
         hissLevel.tick (softStep);
+        grainLevel.tick (softStep);
         // The choke and the thump come after the drive, so turning Drive up doesn't shrink the bangs.
         const Stereo drained { drain (sides[0], clean.left, fry), drain (sides[1], clean.right, fry * 0.85) };
         const Stereo worn {
@@ -187,9 +193,10 @@ public:
         const auto here = at;
         record (worn, clean);
         moveDropouts();
-        const auto swell = hissLevel.now * (0.6 + std::min (1.2, follow * 3.0));
+        // The hiss wanders a little with the chaos, and sinks when the tape lifts off the head.
+        const auto floor = hissLevel.now * (1.0 + 0.3 * slowX) * (0.4 + 0.6 * shown.drop);
         pumpAlong (heard);
-        return { finish (sides[0], here, late, clean.left, straight.left, swell), finish (sides[1], here, late, clean.right, straight.right, swell) };
+        return { finish (sides[0], here, late, clean.left, straight.left, floor), finish (sides[1], here, late, clean.right, straight.right, floor) };
     }
 
     const Shown& show() const noexcept { return shown; }
@@ -198,7 +205,7 @@ private:
     struct Side
     {
         std::vector<double> wet, dry;
-        Biquad leakHigh, level, tapePre, tapePost, wearLow1, wearLow2, wearHigh, hissHigh, hissLow, dropLow;
+        Biquad leakHigh, level, tapePre, tapePost, wearLow1, wearLow2, wearHigh, hissHigh, hissLow, grainLow, dropLow;
         double drop = 1.0, dropTo = 1.0;
     };
 
@@ -282,13 +289,17 @@ private:
             side.wearLow2.lowPass (rate, wornTop, 1.3066);
             side.wearHigh.highPass (rate, 24.0 + worn * 126.0, 0.7);
             side.leakHigh.highPass (rate, shown.leakHz * skew, 0.65);
-            side.hissLow.lowPass (rate, 9500.0 - 3000.0 * slow.now, 0.7);
+            side.hissLow.lowPass (rate, std::min (wornTop, 11000.0 - 4000.0 * slow.now), 0.7);   // a worn tape hisses duller
             skew = 1.08;   // the right side's bass goes a little sooner
         }
-        // About -42 dB at 30%, -30 dB at the top.
+        // Two noises, as on real tape. The hiss is steady and well under the sound: about -50 dB at 30%, -42 dB at the
+        // top. The grain is in the sound itself, so it comes and goes with the notes and is silent without them.
+        // Noise reduction takes down the first and can't touch the second.
         using NR = DegradeSettings::NoiseReduction;
-        const auto reduced = noiseReduction == NR::on ? 0.35 : noiseReduction == NR::broken ? 1.85 : 1.0;
-        hissLevel.to = 0.09 * std::pow (std::max (0.0, hiss), 1.9) * (1.0 + 0.3 * slow.now) * reduced * noiseLevel;
+        const auto reduced = noiseReduction == NR::on ? 0.35 : noiseReduction == NR::broken ? 1.5 : 1.0;
+        const auto amount = std::pow (std::max (0.0, hiss), 1.6);
+        hissLevel.to = 0.022 * amount * (1.0 + 0.2 * slow.now) * reduced * noiseLevel;
+        grainLevel.to = 1.2 * amount * noiseLevel;
     }
 
     void rest() noexcept
@@ -408,8 +419,8 @@ private:
         pump += (to - pump) * softStep;
     }
 
-    // Off the tape: the delay, the dropout (the highs dip further), the hiss and the noise reduction, then the mix.
-    double finish (Side& side, std::size_t here, double late, double clean, double straight, double swell) noexcept
+    // Off the tape: the delay, the dropout (the highs dip further), the grain, the hiss and the noise reduction, then the mix.
+    double finish (Side& side, std::size_t here, double late, double clean, double straight, double floor) noexcept
     {
         const auto size = side.wet.size();
         const auto from = static_cast<double> (here + size) - late;
@@ -418,7 +429,8 @@ private:
         const auto played = between (line[(whole - 1) % size], line[whole % size], line[(whole + 1) % size], line[(whole + 2) % size],
                                      from - static_cast<double> (whole));
         auto wet = (played * side.drop + side.dropLow.tick (played) * (1.0 - side.drop)) * side.drop;
-        wet += side.hissLow.tick (side.hissHigh.tick (noise())) * swell;
+        wet *= std::max (0.0, 1.0 + side.grainLow.tick (noise()) * grainLevel.now);
+        wet += side.hissLow.tick (side.hissHigh.tick (noise())) * floor;
         wet *= pump;
         wet = straight + (wet - straight) * tapeMix;
         const auto dry = clean + (side.dry[(here + size - static_cast<std::size_t> (centre)) % size] - clean) * tapeMix;
@@ -437,7 +449,7 @@ private:
     DegradeSettings::NoiseReduction noiseReduction = DegradeSettings::NoiseReduction::off;
     double onMix = 0.0, tapeMix = 1.0, capsMix = 0.0;   // the three switches, faded
     Glide driveTo, wearTo, driftTo, dropTo, hissTo, leakTo, bangsTo, slow;   // the faders, after Damage
-    Glide tapeIn, tapeOut, hissLevel, mix;
+    Glide tapeIn, tapeOut, hissLevel, grainLevel, mix;
     double driftAmount = 0.0, drift = 0.0, dropAmount = 0.0, drop = 0.0, bangAmount = 0.0, leakAmount = 0.0;
 
     rumination::Lorenz slowChaos, fastChaos, wowChaos, flutterChaos;

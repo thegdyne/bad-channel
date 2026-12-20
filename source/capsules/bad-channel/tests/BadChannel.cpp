@@ -212,6 +212,24 @@ TEST_CASE ("Bang goes off with Degrade on, and not with it off", "[capsule]")
     }
 }
 
+TEST_CASE ("The hiss stays well under the sound, even at the top", "[capsule]")
+{
+    auto settings = with (Which::fourTrack, 14.0);
+    auto& d = settings.degrade;
+    d.on = true;
+    d.drive = d.wear = d.drift = d.dropouts = 0.0;
+    const auto floorAt = [&] (double hiss) {
+        d.hiss = hiss;
+        return 20.0 * std::log10 (std::max (1.0e-9, Rig { settings }.play (2.0, 0.0).level));
+    };
+    const auto third = floorAt (0.3), full = floorAt (1.0);
+    CHECK (floorAt (0.0) < -120.0);
+    CHECK (third > -60.0);
+    CHECK (third < -46.0);
+    CHECK (full > third + 4.0);
+    CHECK (full < -36.0);
+}
+
 TEST_CASE ("With Tape and Caps both off, Degrade does nothing and adds no lateness", "[capsule]")
 {
     auto settings = ruined();
