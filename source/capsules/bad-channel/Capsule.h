@@ -17,9 +17,9 @@
 // dying capacitors (Degrade.h), then Output and a safety limiter. The page is ui/index.html.
 namespace capsule
 {
-// The window's opening size, 0.8 of the page's stage (1240 x 925): the page scales itself to fit.
-inline constexpr int editorWidth = 992;
-inline constexpr int editorHeight = 740;
+// The window's opening size, 0.76 of the page's stage (1240 x 1003): the page scales itself to fit.
+inline constexpr int editorWidth = 942;
+inline constexpr int editorHeight = 762;
 
 // What each Flavour sets its preamp's knobs to, in the order of ftKnobs and ebKnobs, then the 8-bus's Low Cut and
 // EQ In. The page gets these from live(), so this is the only copy.
@@ -42,13 +42,28 @@ inline constexpr std::array<float, 4 * ebRow> ebFlavours {
     40.0f, -4.5f, 3.5f, 1100.0f, 9.5f, 4800.0f, 0.9f, 10.5f, 1.0f, 1.0f        // Crisp
 };
 
+// Degrade's presets: degradeKnobs, then the tape's speed and noise reduction, then the Tape and Caps switches. The
+// first is also how Degrade starts and what Reset goes back to, so it is the defaults (Parameters.h).
+inline constexpr std::array degradeKnobs {
+    &param::tapeDrive, &param::tapeWear, &param::tapeDrift, &param::tapeDropout, &param::tapeHiss, &param::capLeak, &param::capBangs, &param::damage
+};
+inline constexpr std::array degradeSteps { &param::tapeSpeed, &param::noiseRed };
+inline constexpr std::array degradeSwitches { &param::tapeOn, &param::capsOn };
+inline constexpr std::size_t degradeRow = degradeKnobs.size() + degradeSteps.size() + degradeSwitches.size();
+inline constexpr std::array<float, 4 * degradeRow> degradeFlavours {
+    15.0f, 10.0f, 10.0f, 0.0f, 10.0f, 25.0f, 15.0f, 50.0f, 1.0f, 0.0f, 1.0f, 0.0f,      // Minimal: a little tape
+    45.0f, 45.0f, 40.0f, 25.0f, 30.0f, 25.0f, 15.0f, 50.0f, 0.0f, 0.0f, 1.0f, 0.0f,     // Old Tape: the tape alone
+    15.0f, 10.0f, 10.0f, 0.0f, 10.0f, 55.0f, 45.0f, 50.0f, 1.0f, 0.0f, 0.0f, 1.0f,      // Bad Caps: the capacitors alone
+    60.0f, 60.0f, 65.0f, 55.0f, 40.0f, 60.0f, 55.0f, 75.0f, 0.0f, 2.0f, 1.0f, 1.0f      // Wrecked: everything
+};
+
 struct Settings
 {
     PreampSettings preamps;
     DegradeSettings degrade;
     double outputDb = 0.0;
-    int ftFlavour = 0, ebFlavour = 0;
-    bool bang = false, ftReset = false, ebReset = false;
+    int ftFlavour = 0, ebFlavour = 0, degradeFlavour = 0;
+    bool bang = false, ftReset = false, ebReset = false, degradeReset = false;
 };
 
 class Capsule
@@ -58,7 +73,7 @@ public:
     static constexpr double tailSeconds = 1.0;
     // The momentary ones, and the Flavours: those are actions, so a project comes back with its knobs as they
     // were left, and nothing sets them again.
-    static constexpr std::array notSaved { param::bang.id, param::ftReset.id, param::ebReset.id, param::fine.id, param::ftFlavour.id, param::ebFlavour.id };
+    static constexpr std::array notSaved { param::bang.id, param::ftReset.id, param::ebReset.id, param::degradeReset.id, param::fine.id, param::ftFlavour.id, param::ebFlavour.id, param::degradeFlavour.id };
     static constexpr const params::BoolParameter* midiFine = &param::fine;
 
     Capsule() : Capsule (freshSeed()) {}
@@ -92,6 +107,8 @@ public:
         s.preamps.ebEqIn = isOn (param::ebEqIn);
 
         s.degrade.on = isOn (param::degrade);
+        s.degrade.tape = isOn (param::tapeOn);
+        s.degrade.caps = isOn (param::capsOn);
         s.degrade.slow = index (param::tapeSpeed) == 0;
         s.degrade.noise = static_cast<DegradeSettings::NoiseReduction> (index (param::noiseRed));
         s.degrade.drive = part (param::tapeDrive);
@@ -107,16 +124,21 @@ public:
         s.outputDb = number (param::output);
         s.ftFlavour = index (param::ftFlavour);
         s.ebFlavour = index (param::ebFlavour);
+        s.degradeFlavour = index (param::degradeFlavour);
         s.bang = isOn (param::bang);
         s.ftReset = isOn (param::ftReset);
         s.ebReset = isOn (param::ebReset);
+        s.degradeReset = isOn (param::degradeReset);
         return s;
     }
 
     void prepare (double newRate, const Settings& settings)
     {
         rate = newRate;
-        last = settings;
+        ft.start (settings.ftFlavour, settings.ftReset);
+        eb.start (settings.ebFlavour, settings.ebReset);
+        worse.start (settings.degradeFlavour, settings.degradeReset);
+        bangHeld = settings.bang;
         preamps.prepare (rate, settings.preamps);
         degrade.prepare (rate, settings.degrade, seed);
         output.to = dbToGain (settings.outputDb);
@@ -172,24 +194,37 @@ public:
     template <typename Out>
     void takeMoves (Out&& out) noexcept
     {
-        if (const auto row = std::exchange (ftMoves, -1); row >= 0)
+        const auto set = [&out] (const float*& values, const auto& list) {
+            for (const auto* parameter : list)
+                out (*parameter, *values++);
+        };
+        if (const auto row = std::exchange (ft.moves, -1); row >= 0)
         {
             const auto* values = &ftFlavours[static_cast<std::size_t> (row) * ftRow];
-            for (const auto* knob : ftKnobs)
-                out (*knob, *values++);
+            set (values, ftKnobs);
         }
-        if (const auto row = std::exchange (ebMoves, -1); row >= 0)
+        if (const auto row = std::exchange (eb.moves, -1); row >= 0)
         {
             const auto* values = &ebFlavours[static_cast<std::size_t> (row) * ebRow];
-            for (const auto* knob : ebKnobs)
-                out (*knob, *values++);
-            for (const auto* button : ebButtons)
-                out (*button, *values++);
+            set (values, ebKnobs);
+            set (values, ebButtons);
         }
-        if (std::exchange (ftHome, false))
+        if (const auto row = std::exchange (worse.moves, -1); row >= 0)
+        {
+            const auto* values = &degradeFlavours[static_cast<std::size_t> (row) * degradeRow];
+            set (values, degradeKnobs);
+            set (values, degradeSteps);
+            set (values, degradeSwitches);
+        }
+        if (std::exchange (ft.home, false))
             out (param::ftFlavour, 0.0f);
-        if (std::exchange (ebHome, false))
+        if (std::exchange (eb.home, false))
             out (param::ebFlavour, 0.0f);
+        if (std::exchange (worse.home, false))
+        {
+            out (param::degradeFlavour, 0.0f);
+            out (param::mix, param::mix.defaultValue);
+        }
     }
 
     // For the page, from the message thread.
@@ -204,6 +239,7 @@ public:
         out ("rate", rateNow);
         out ("ftFlavours", ftFlavours);
         out ("ebFlavours", ebFlavours);
+        out ("degradeFlavours", degradeFlavours);
 
         std::array<float, 4> four {};
         const auto send = [&] (const char* name, const std::array<std::atomic<float>, 4>& values) {
@@ -249,35 +285,36 @@ private:
     // Dead straight up to 0.8 and never past 0.97.
     static double limit (double value) noexcept { return rail (value, 0.8, 0.17); }
 
-    // Buttons act when they go on, a Flavour when it changes. A project doesn't save any of them.
+    // One row of Flavours and its Reset. They act when they change, and a project doesn't save them.
+    struct Presets
+    {
+        int last = 0;
+        bool held = false;
+        int moves = -1;      // the one whose controls are to be set, or -1
+        bool home = false;   // a Reset has gone back to the first, and the plugin hasn't been told yet (takeMoves)
+
+        void start (int flavour, bool reset) noexcept { *this = { flavour, reset, -1, false }; }
+        void take (int flavour, bool reset) noexcept
+        {
+            if (! home && flavour != last)
+                moves = last = flavour;
+            if (reset && ! held)
+            {
+                moves = last = 0;
+                home = true;
+            }
+            held = reset;
+        }
+    };
+
     void takePresses (const Settings& now) noexcept
     {
-        if (now.bang && ! last.bang)
+        if (now.bang && ! bangHeld)
             bangNext = true;
-        if (now.ftFlavour != last.ftFlavour && ! ftHome)
-            ftMoves = now.ftFlavour;
-        if (now.ebFlavour != last.ebFlavour && ! ebHome)
-            ebMoves = now.ebFlavour;
-        last = now;
-        // A Reset has put the Flavour back to Neutral, but the plugin hasn't been told yet (takeMoves).
-        if (ftHome)
-            last.ftFlavour = 0;
-        if (ebHome)
-            last.ebFlavour = 0;
-        if (now.ftReset && ! ftResetHeld)
-        {
-            ftMoves = 0;
-            ftHome = true;
-            last.ftFlavour = 0;   // going home isn't another change
-        }
-        if (now.ebReset && ! ebResetHeld)
-        {
-            ebMoves = 0;
-            ebHome = true;
-            last.ebFlavour = 0;
-        }
-        ftResetHeld = now.ftReset;
-        ebResetHeld = now.ebReset;
+        bangHeld = now.bang;
+        ft.take (now.ftFlavour, now.ftReset);
+        eb.take (now.ebFlavour, now.ebReset);
+        worse.take (now.degradeFlavour, now.degradeReset);
     }
 
     void showTick() noexcept
@@ -336,9 +373,8 @@ private:
     int untilTick = 0;
     bool failed = false;
 
-    Settings last;
-    bool bangNext = false, ftResetHeld = false, ebResetHeld = false, ftHome = false, ebHome = false;
-    int ftMoves = -1, ebMoves = -1;   // the Flavour whose knobs are to be set, or -1
+    Presets ft, eb, worse;   // the 4-track, the 8-bus and Degrade
+    bool bangHeld = false, bangNext = false;
 
     int columnLength = 800, columnIn = 800;
     double lowest = 1.0, highest = -1.0, least = 1.0;

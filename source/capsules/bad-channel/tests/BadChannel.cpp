@@ -86,7 +86,7 @@ capsule::Settings ruined()
 {
     auto s = with (Which::series, 40.0);
     auto& d = s.degrade;
-    d.on = d.slow = true;
+    d.on = d.slow = d.tape = d.caps = true;
     d.drive = d.wear = d.drift = d.dropouts = d.hiss = d.leak = d.bangs = d.damage = d.mix = 1.0;
     d.noise = capsule::DegradeSettings::NoiseReduction::broken;
     s.outputDb = 12.0;
@@ -196,6 +196,7 @@ TEST_CASE ("Bang goes off with Degrade on, and not with it off", "[capsule]")
     auto settings = with (Which::fourTrack, 14.0);
     auto& d = settings.degrade;
     d.drive = d.wear = d.drift = d.dropouts = d.hiss = d.leak = d.bangs = 0.0;
+    d.caps = true;
     for (const auto on : { false, true })
     {
         CAPTURE (on);
@@ -209,6 +210,50 @@ TEST_CASE ("Bang goes off with Degrade on, and not with it off", "[capsule]")
         rig.play (1.0, 0.0);
         CHECK (rig.play (0.1, 0.0).peak < 0.001f);
     }
+}
+
+TEST_CASE ("With Tape and Caps both off, Degrade does nothing and adds no lateness", "[capsule]")
+{
+    auto settings = ruined();
+    settings.degrade.tape = settings.degrade.caps = false;
+    std::vector<float> on, off;
+    Rig { settings }.play (0.5, 0.3, 220.0, 64, &on);
+    settings.degrade.on = false;
+    Rig { settings }.play (0.5, 0.3, 220.0, 64, &off);
+    auto furthest = 0.0f;
+    for (std::size_t i = 0; i < on.size(); ++i)
+        furthest = std::max (furthest, std::abs (on[i] - off[i]));
+    CHECK (furthest < 0.00001f);
+}
+
+TEST_CASE ("Bang needs Caps on, and works with Tape off", "[capsule]")
+{
+    auto settings = with (Which::fourTrack, 14.0);
+    auto& d = settings.degrade;
+    d.on = true;
+    d.tape = false;
+    d.leak = d.bangs = 0.0;
+    for (const auto on : { false, true })
+    {
+        CAPTURE (on);
+        d.caps = on;
+        Rig rig { settings };
+        rig.play (0.1, 0.0);
+        rig.settings.bang = true;
+        CHECK ((rig.play (0.2, 0.0).peak > 0.2f) == on);
+    }
+}
+
+TEST_CASE ("The first Degrade preset is how the plugin starts", "[capsule]")
+{
+    std::size_t i = 0;
+    for (const auto* knob : capsule::degradeKnobs)
+        CHECK (std::abs (capsule::degradeFlavours[i++] - knob->defaultValue) < 0.001f);
+    for (const auto* step : capsule::degradeSteps)
+        CHECK (std::lround (capsule::degradeFlavours[i++]) == step->defaultIndex);
+    for (const auto* button : capsule::degradeSwitches)
+        CHECK ((capsule::degradeFlavours[i++] > 0.5f) == button->defaultValue);
+    CHECK (i == capsule::degradeRow);
 }
 
 TEST_CASE ("The host's buffer size doesn't change the sound", "[capsule]")
@@ -257,6 +302,12 @@ TEST_CASE ("A Flavour sets its preamp's knobs once, and Reset puts them back", "
     const auto punch = moves();
     REQUIRE (punch.size() == 10);
     CHECK (punch[8] == std::pair<std::string, float> { "eb_lowcut", 1.0f });
+
+    rig.settings.degradeFlavour = 3;   // Wrecked
+    const auto wrecked = moves();
+    REQUIRE (wrecked.size() == 12);
+    CHECK (wrecked[0] == std::pair<std::string, float> { "tape_drive", 60.0f });
+    CHECK (wrecked[11] == std::pair<std::string, float> { "caps_on", 1.0f });
 
     rig.settings.ftReset = true;
     const auto home = moves();

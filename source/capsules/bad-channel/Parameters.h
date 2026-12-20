@@ -2,8 +2,8 @@
 
 #include "../../params/Params.h"
 
-// Bad Channel's parameters: every control on the page (ui/index.html), with the sketch's ids, ranges,
-// defaults and CCs (handoff/sketch.html), and FINE. A percentage is 0 to 100 here and 0 to 1 on the page,
+// Bad Channel's parameters: every control on the page (ui/index.html). Most are the sketch's, with its ids, ranges
+// and CCs (handoff/sketch.html). Added since: FINE, the Tape and Caps switches, and Degrade's presets and Reset. A percentage is 0 to 100 here and 0 to 1 on the page,
 // which the plugin doesn't see: they exchange positions.
 namespace capsule::param
 {
@@ -23,13 +23,13 @@ inline constexpr params::FloatParameter ebHiMidFreq { "eb_himid_freq", "8-Bus Hi
 inline constexpr params::FloatParameter ebHiMidWidth { "eb_himid_width", "8-Bus Hi Mid Width", 0.083f, 3.0f, 2.0f, 0.5f, "oct", 1 };
 inline constexpr params::FloatParameter ebHigh { "eb_high", "8-Bus High", -15.0f, 15.0f, 0.0f, 1.0f, "dB", 1 };
 
-inline constexpr params::FloatParameter tapeDrive { "tape_drive", "Tape Drive", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter tapeWear { "tape_wear", "Tape Wear", 0.0f, 100.0f, 30.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter tapeDrift { "tape_drift", "Tape Drift", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter tapeDropout { "tape_dropout", "Tape Dropouts", 0.0f, 100.0f, 25.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter tapeHiss { "tape_hiss", "Tape Hiss", 0.0f, 100.0f, 25.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter capLeak { "cap_leak", "Cap Leak", 0.0f, 100.0f, 30.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter capBangs { "cap_bangs", "Cap Bangs", 0.0f, 100.0f, 25.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter tapeDrive { "tape_drive", "Tape Drive", 0.0f, 100.0f, 15.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter tapeWear { "tape_wear", "Tape Wear", 0.0f, 100.0f, 10.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter tapeDrift { "tape_drift", "Tape Drift", 0.0f, 100.0f, 10.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter tapeDropout { "tape_dropout", "Tape Dropouts", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter tapeHiss { "tape_hiss", "Tape Hiss", 0.0f, 100.0f, 10.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter capLeak { "cap_leak", "Cap Leak", 0.0f, 100.0f, 25.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter capBangs { "cap_bangs", "Cap Bangs", 0.0f, 100.0f, 15.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter damage { "damage", "Damage", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter mix { "mix", "Degrade Mix", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter output { "output", "Output", -24.0f, 12.0f, 0.0f, 1.0f, "dB", 1 };
@@ -40,12 +40,18 @@ inline constexpr params::SteppedParameter tapeSpeed { "tape_speed", "Tape Speed"
 inline constexpr params::SteppedParameter ftFlavour { "ft_flavor", "4-Track Flavour", { "Neutral", "Warm", "Scoop", "Fizz" }, 4, 0, 1 };
 inline constexpr params::SteppedParameter ebFlavour { "eb_flavor", "8-Bus Flavour", { "Neutral", "Punch", "Scoop", "Crisp" }, 4, 0, 1 };
 
+// Degrade's presets.
+inline constexpr params::SteppedParameter degradeFlavour { "deg_flavor", "Degrade Preset", { "Minimal", "Old Tape", "Bad Caps", "Wrecked" }, 4, 0, 1 };
+
 inline constexpr params::BoolParameter ebLowCut { "eb_lowcut", "8-Bus Low Cut", false, 1 };
 inline constexpr params::BoolParameter ebEqIn { "eb_eq_in", "8-Bus EQ In", true, 1 };
 inline constexpr params::BoolParameter degrade { "degrade", "Degrade", false, 1 };
+inline constexpr params::BoolParameter tapeOn { "tape_on", "Tape", true, 1 };
+inline constexpr params::BoolParameter capsOn { "caps_on", "Caps", false, 1 };
 inline constexpr params::BoolParameter bang { "bang", "Bang", false, 1 };
 inline constexpr params::BoolParameter ftReset { "ft_reset", "4-Track Reset", false, 1 };
 inline constexpr params::BoolParameter ebReset { "eb_reset", "8-Bus Reset", false, 1 };
+inline constexpr params::BoolParameter degradeReset { "deg_reset", "Degrade Reset", false, 1 };
 // Held: CCs move knobs finely, as Shift does a drag.
 inline constexpr params::BoolParameter fine { "fine", "Fine", false, 1 };
 
@@ -55,6 +61,6 @@ inline constexpr std::array floats {
     &ebTrim, &ebLow, &ebLoMid, &ebLoMidFreq, &ebHiMid, &ebHiMidFreq, &ebHiMidWidth, &ebHigh,
     &tapeDrive, &tapeWear, &tapeDrift, &tapeDropout, &tapeHiss, &capLeak, &capBangs, &damage, &mix, &output
 };
-inline constexpr std::array stepped { &preamp, &noiseRed, &tapeSpeed, &ftFlavour, &ebFlavour };
-inline constexpr std::array bools { &ebLowCut, &ebEqIn, &degrade, &bang, &ftReset, &ebReset, &fine };
+inline constexpr std::array stepped { &preamp, &noiseRed, &tapeSpeed, &ftFlavour, &ebFlavour, &degradeFlavour };
+inline constexpr std::array bools { &ebLowCut, &ebEqIn, &degrade, &tapeOn, &capsOn, &bang, &ftReset, &ebReset, &degradeReset, &fine };
 }

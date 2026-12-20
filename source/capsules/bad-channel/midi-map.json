@@ -33,12 +33,16 @@
     { "id": "tape_speed", "name": "Tape Speed", "kind": "choice", "cc": 86, "options": ["Slow", "Fast"], "values": "pedal" },
     { "id": "ft_flavor", "name": "4-Track Flavour", "kind": "choice", "cc": 101, "options": ["Neutral", "Warm", "Scoop", "Fizz"], "values": "pedal" },
     { "id": "eb_flavor", "name": "8-Bus Flavour", "kind": "choice", "cc": 103, "options": ["Neutral", "Punch", "Scoop", "Crisp"], "values": "pedal" },
+    { "id": "deg_flavor", "name": "Degrade Preset", "kind": "choice", "cc": 105, "options": ["Minimal", "Old Tape", "Bad Caps", "Wrecked"], "values": "pedal" },
     { "id": "eb_lowcut", "name": "8-Bus Low Cut", "kind": "toggle", "cc": 82 },
     { "id": "eb_eq_in", "name": "8-Bus EQ In", "kind": "toggle", "cc": 83 },
     { "id": "degrade", "name": "Degrade", "kind": "toggle", "cc": 84 },
+    { "id": "tape_on", "name": "Tape", "kind": "toggle", "cc": 106 },
+    { "id": "caps_on", "name": "Caps", "kind": "toggle", "cc": 107 },
     { "id": "bang", "name": "Bang", "kind": "trigger", "cc": 87, "reaction": "momentary" },
     { "id": "ft_reset", "name": "4-Track Reset", "kind": "trigger", "cc": 102, "reaction": "momentary" },
     { "id": "eb_reset", "name": "8-Bus Reset", "kind": "trigger", "cc": 104, "reaction": "momentary" },
+    { "id": "deg_reset", "name": "Degrade Reset", "kind": "trigger", "cc": 111, "reaction": "momentary" },
     { "id": "fine", "name": "Fine", "kind": "toggle", "cc": 99, "reaction": "momentary" }
   ]
 }

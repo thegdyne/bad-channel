@@ -27,11 +27,14 @@ Stereo out; the input is mono or stereo. In `PluginProcessor::processBlock`:
    clipping curves and the 4 times oversampling. Controls and the Lorenz attractors are worked out every 32 samples,
    counted from the start, so the host's buffer size doesn't matter. Each copy of the plugin has its own random seed.
 
-Bad Channel tells the host no latency. With Degrade on, the sound and the dry side of Degrade Mix are both 10 ms
+Degrade has two sections, each with its own switch: the tape (drive, wear, drift, dropouts, hiss, noise reduction) and
+the capacitors (leak, bangs). Damage and Degrade Mix act on both. With both off, Degrade changes nothing.
+
+Bad Channel tells the host no latency. With Degrade and its tape on, the sound and the dry side of Degrade Mix are both 10 ms
 late, which is the tape's delay and part of the sound. With it off the delay is out of the path.
 
-A Flavour is an action: when one changes (a CC or automation), or a Reset is pressed, the capsule sets that preamp's
-knobs through `takeMoves`. On the page a click sets the knobs directly, so it works while the host isn't playing, and
+A Flavour is an action, and so is a Degrade preset: when one changes (a CC or automation), or a Reset is pressed, the capsule sets that
+part's controls through `takeMoves`. On the page a click sets the knobs directly, so it works while the host isn't playing, and
 the lit button is the one the knobs match. Flavours aren't saved, so loading a project never sets the knobs again.
 
 No latency, unless the capsule has `latencySamples`: the host is told it, and bypass is as late, so

@@ -5,16 +5,17 @@
 #include <vector>
 
 // A failing tape machine with dying capacitors. Nothing in it is an LFO: everything that moves or goes wrong
-// is driven by four Lorenz attractors at different speeds, so faults come in clusters with calm between.
+// is driven by four Lorenz attractors at different speeds, so faults come in clusters with calm between. The
+// tape and the capacitors each have their own switch. With both off, the sound goes through untouched.
 namespace capsule
 {
 struct DegradeSettings
 {
     enum class NoiseReduction { off, on, broken };
-    bool on = false, slow = false;
+    bool on = false, tape = true, caps = false, slow = false;
     NoiseReduction noise = NoiseReduction::off;
     // 0 to 1. Damage scales the others: half does what they say, the top pushes each well past its own.
-    double drive = 0.35, wear = 0.3, drift = 0.35, dropouts = 0.25, hiss = 0.25, leak = 0.3, bangs = 0.25, damage = 0.5, mix = 1.0;
+    double drive = 0.15, wear = 0.1, drift = 0.1, dropouts = 0.0, hiss = 0.1, leak = 0.25, bangs = 0.15, damage = 0.5, mix = 1.0;
 };
 
 class Degrade
@@ -64,6 +65,7 @@ public:
             side.dry.assign (length, 0.0);
             side.hissHigh.highPass1 (rate, 1000.0);
             side.dropLow.lowPass (rate, 1800.0, 0.7);
+            side.level.highPass (rate, 24.0, 0.7);
         }
         fryLow = {};
         fryLow.lowPass (rate, 950.0, 0.9);
@@ -89,6 +91,8 @@ public:
 
         at = 0;
         onMix = s.on ? 1.0 : 0.0;
+        tapeMix = s.tape ? 1.0 : 0.0;
+        capsMix = s.caps ? 1.0 : 0.0;
         aim (s);
         for (auto* g : amounts())
             g->jump();
@@ -111,15 +115,15 @@ public:
         shown.charge = charge;
     }
 
-    // Sets off one capacitor. They are out of the path while Degrade is off.
+    // Sets off one capacitor, if they are on.
     void bang() noexcept
     {
-        if (on)
+        if (on && capsOn)
             fire (next() >> 30, true);
     }
 
-    // `clean` is the preamps' sound. Off, it comes straight back, on time. On, both it and the dry side of the
-    // mix are 10 ms late: that is the tape's, and the host isn't told.
+    // `clean` is the preamps' sound. Off, it comes straight back, on time. With the tape on, both it and the dry
+    // side of the mix are 10 ms late: that is the tape's, and the host isn't told.
     Stereo tick (Stereo clean) noexcept
     {
         slowX += (slowXTo - slowX) * slowXStep;
@@ -139,25 +143,36 @@ public:
             return clean;
         }
 
+        tapeMix += ((tapeOn ? 1.0 : 0.0) - tapeMix) * onStep;
+        capsMix += ((capsOn ? 1.0 : 0.0) - capsMix) * onStep;
+        if (! capsOn && capsMix < 0.0005)
+            calmCaps();
+
         const auto heard = std::max (std::abs (clean.left), std::abs (clean.right));
         follow += (heard - follow) * followStep;
         chargeUp (heard);
-        const auto thump = nextThump();
+        const auto thump = nextThump() * capsMix;
+        const auto hold = 1.0 + (choke - 1.0) * capsMix;
 
-        // Leak: the bass drains away and comes back, and the bias pulls the tape's clipping off centre.
+        // Leak: the bass drains away and comes back, and the bias pulls the clipping off centre.
         auto fry = 0.0;
         if (leakAmount > 0.0)
             fry = fryLow.tick (noise() * noiseLevel * leakAmount * 0.12 * std::max (0.0, fastX + 0.2));
-        const auto bias = slowY * leakAmount * 0.9;
+        const auto bias = slowY * leakAmount * 0.9 * capsMix;
         tapeIn.tick (softStep);
         tapeOut.tick (softStep);
         hissLevel.tick (softStep);
         // The choke and the thump come after the drive, so turning Drive up doesn't shrink the bangs.
-        const Stereo wet {
-            tape (sides[0], clean.left, fry, bias) * choke + thump,
-            tape (sides[1], clean.right, fry * 0.85, bias * -0.6) * choke + thump * 0.92
+        const Stereo drained { drain (sides[0], clean.left, fry), drain (sides[1], clean.right, fry * 0.85) };
+        const Stereo worn {
+            wear (sides[0], tape (sides[0], drained.left, bias) * hold + thump),
+            wear (sides[1], tape (sides[1], drained.right, bias * -0.6) * hold + thump * 0.92)
         };
-        const Stereo worn { wear (sides[0], wet.left), wear (sides[1], wet.right) };
+        // What is heard with the tape off.
+        const Stereo straight {
+            lean (sides[0], drained.left, bias) * hold + thump,
+            lean (sides[1], drained.right, bias * -0.6) * hold + thump * 0.92
+        };
 
         // Drift: the tape's place under the head.
         if (driftAmount > 0.65 && std::abs (fastY) > 0.7)
@@ -167,14 +182,14 @@ public:
         scrape += (noise() * noiseLevel - scrape) * scrapeStep;
         const auto moved = (wow * 0.006 + flutter * 0.0006 + scrape * 0.00008 + snag * 0.004) * rate * drift;
         const auto late = std::clamp (centre + moved, 3.0, static_cast<double> (sides[0].wet.size()) - 5.0);
-        shown.drift = std::clamp ((late - centre) / (centre * 0.65), -1.0, 1.0);
+        shown.drift = std::clamp ((late - centre) / (centre * 0.65), -1.0, 1.0) * tapeMix;
 
         const auto here = at;
         record (worn, clean);
         moveDropouts();
         const auto swell = hissLevel.now * (0.6 + std::min (1.2, follow * 3.0));
         pumpAlong (heard);
-        return { finish (sides[0], here, late, clean.left, swell), finish (sides[1], here, late, clean.right, swell) };
+        return { finish (sides[0], here, late, clean.left, straight.left, swell), finish (sides[1], here, late, clean.right, straight.right, swell) };
     }
 
     const Shown& show() const noexcept { return shown; }
@@ -183,7 +198,7 @@ private:
     struct Side
     {
         std::vector<double> wet, dry;
-        Biquad leakHigh, tapePre, tapePost, wearLow1, wearLow2, wearHigh, hissHigh, hissLow, dropLow;
+        Biquad leakHigh, level, tapePre, tapePost, wearLow1, wearLow2, wearHigh, hissHigh, hissLow, dropLow;
         double drop = 1.0, dropTo = 1.0;
     };
 
@@ -203,6 +218,8 @@ private:
     void aim (const DegradeSettings& s) noexcept
     {
         on = s.on;
+        tapeOn = s.tape;
+        capsOn = s.caps;
         noiseReduction = s.noise;
         const auto scale = s.damage < 0.5 ? s.damage * 2.0 : 1.0 + (s.damage - 0.5) * 2.8;
         driveTo.to = std::min (2.8, s.drive * scale);
@@ -277,10 +294,19 @@ private:
     void rest() noexcept
     {
         onMix = 0.0;
-        bangEnv = bangLevel = snag = 0.0;
-        choke = chokeTo = 1.0;
+        tapeMix = tapeOn ? 1.0 : 0.0;
+        capsMix = capsOn ? 1.0 : 0.0;
+        snag = 0.0;
+        calmCaps();
         shown.drift = 0.0;
         shown.drop = 1.0;
+    }
+
+    void calmCaps() noexcept
+    {
+        capsMix = capsOn ? 1.0 : 0.0;
+        bangEnv = bangLevel = 0.0;
+        choke = chokeTo = 1.0;
     }
 
     void record (Stereo wet, Stereo dry) noexcept
@@ -295,7 +321,7 @@ private:
     // Four capacitors charge from how loud the sound is, each at its own rate, and go off when they are full.
     void chargeUp (double heard) noexcept
     {
-        if (bangAmount <= 0.01)
+        if (! capsOn || bangAmount <= 0.01)
             return;
         static constexpr std::array rates { 0.14, 0.21, 0.09, 0.28 };
         const auto excited = std::max (0.0, std::abs (fastX) - 0.35);
@@ -338,10 +364,14 @@ private:
         return std::sin (2.0 * std::numbers::pi * bangPhase) * bangLevel * 0.6;
     }
 
-    double tape (Side& side, double in, double fry, double bias) noexcept
+    // The capacitors' leak.
+    double drain (Side& side, double in, double fry) noexcept { return in + (side.leakHigh.tick (in) + fry - in) * capsMix; }
+    // The capacitors' bias without a tape to push: the sound leans over and squashes on one side.
+    double lean (Side& side, double in, double bias) noexcept { return in + (side.level.tick (softClip (in + bias)) - in) * capsMix; }
+
+    double tape (Side& side, double in, double bias) noexcept
     {
-        const auto drained = side.leakHigh.tick (in) + fry;
-        return side.tapePost.tick (softClip (side.tapePre.tick (drained) * tapeIn.now + bias)) * tapeOut.now;
+        return side.tapePost.tick (softClip (side.tapePre.tick (in) * tapeIn.now + bias)) * tapeOut.now;
     }
 
     // Always in: it also takes out what Leak's bias leaves behind.
@@ -364,7 +394,7 @@ private:
         }
         for (auto& side : sides)
             side.drop += (side.dropTo - side.drop) * dropStep;
-        shown.drop = std::min (sides[0].drop, sides[1].drop);
+        shown.drop = 1.0 - (1.0 - std::min (sides[0].drop, sides[1].drop)) * tapeMix;
     }
 
     // Noise reduction's level: On pumps a little, Broken plays back with the wrong half and lurches.
@@ -379,7 +409,7 @@ private:
     }
 
     // Off the tape: the delay, the dropout (the highs dip further), the hiss and the noise reduction, then the mix.
-    double finish (Side& side, std::size_t here, double late, double clean, double swell) noexcept
+    double finish (Side& side, std::size_t here, double late, double clean, double straight, double swell) noexcept
     {
         const auto size = side.wet.size();
         const auto from = static_cast<double> (here + size) - late;
@@ -390,7 +420,8 @@ private:
         auto wet = (played * side.drop + side.dropLow.tick (played) * (1.0 - side.drop)) * side.drop;
         wet += side.hissLow.tick (side.hissHigh.tick (noise())) * swell;
         wet *= pump;
-        const auto dry = side.dry[(here + size - static_cast<std::size_t> (centre)) % size];
+        wet = straight + (wet - straight) * tapeMix;
+        const auto dry = clean + (side.dry[(here + size - static_cast<std::size_t> (centre)) % size] - clean) * tapeMix;
         const auto degraded = dry + (wet - dry) * mix.now;
         return clean + (degraded - clean) * onMix;
     }
@@ -402,9 +433,9 @@ private:
     double wowStep = 0.0015, flutterStep = 0.005, followStep = 0.002, chokeStep = 0.00065, compStep = 0.004, brokenStep = 0.0009;
     double scrapeStep = 0.016, dropStep = 0.0008, chargeStep = 1.0, snagKeep = 0.9992, slowCalm = 0.98, fastCalm = 0.97, showFall = 0.99;
 
-    bool on = false;
+    bool on = false, tapeOn = true, capsOn = false;
     DegradeSettings::NoiseReduction noiseReduction = DegradeSettings::NoiseReduction::off;
-    double onMix = 0.0;
+    double onMix = 0.0, tapeMix = 1.0, capsMix = 0.0;   // the three switches, faded
     Glide driveTo, wearTo, driftTo, dropTo, hissTo, leakTo, bangsTo, slow;   // the faders, after Damage
     Glide tapeIn, tapeOut, hissLevel, mix;
     double driftAmount = 0.0, drift = 0.0, dropAmount = 0.0, drop = 0.0, bangAmount = 0.0, leakAmount = 0.0;
