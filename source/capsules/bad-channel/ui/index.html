@@ -180,6 +180,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "eb_reset",   name: "Reset",     kind: "trigger", cc: 104 }
   ]);
 
+  // A double-click takes a control to where it does nothing. For these that is 0, not where they start. For the rest it
+  // is the same place: flat EQ, 0 dB, Degrade Mix full up. A frequency or a width has no such place, so it goes home.
+  for (const id of ["ft_trim", "eb_trim", "tape_drive", "tape_wear", "tape_drift", "tape_dropout", "tape_hiss", "cap_leak", "cap_bangs", "damage"])
+    c[id].reset = () => c[id].setScaledValue(0);
+
   const put = (id, part) => { document.getElementById(id).appendChild(part.el); return part; };
 
   put("preampSwitch", Lab.choice(c.preamp));
