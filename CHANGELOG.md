@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Drive.h`, level into a soft ceiling, 4 times oversampled.
 - Library: `Spectrum.h` and `SpectralNodes.h`, a reusable FFT base with tilt, bin gate and freeze, and
   `sketch/spectral.html` to start a spectral pedal from.
 - A capsule can have latency (`latencySamples`): the host is told, and bypass is delayed to match.
