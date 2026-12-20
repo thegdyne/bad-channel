@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Spectrum.h` and `SpectralNodes.h`, a reusable FFT base with tilt, bin gate and freeze, and
+  `sketch/spectral.html` to start a spectral pedal from.
+- A capsule can have latency (`latencySamples`): the host is told, and bypass is delayed to match.
 - UI: a capsule can supply its own whole page, `ui/index.html`, with images and fonts in any
   folders. `plugin.js` links its controls to the parameters (`window.plugin.link`), and the same
   file still opens in a browser as a mock-up. Capsules with only `ui/capsule.js` work as before.

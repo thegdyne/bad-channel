@@ -7,6 +7,8 @@
 #include "../source/library/rumination-lab/sound/Lorenz.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
+#include "../source/library/rumination-lab/sound/SpectralNodes.h"
+#include "engine/DryDelay.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -126,4 +128,69 @@ TEST_CASE ("Library: the Lorenz sources move, and a capacitor fires", "[library]
     }
     CHECK (burst.sensible);
     CHECK (burst.peak > 0.001f);
+}
+
+TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")
+{
+    for (const auto size : { 512, 2048 })
+    {
+        rumination::Spectrum spectrum;
+        engine::DryDelay dry;
+        spectrum.prepare (size);
+        dry.prepare (size);
+        auto furthest = 0.0f;
+        for (int i = 0; i < second / 2; ++i)
+        {
+            const rumination::Frame in { burstAt (i), -0.5f * burstAt (i + 50) };
+            const auto out = spectrum.tick (in, [] (rumination::Bins, rumination::Bins) {});
+            const auto [left, right] = dry.tick (in.left, in.right);
+            furthest = std::max ({ furthest, std::abs (out.left - left), std::abs (out.right - right) });
+        }
+        CHECK (furthest < 0.0001f);
+    }
+}
+
+TEST_CASE ("Library: the spectral gate shuts, and the freeze holds after the sound stops", "[library]")
+{
+    for (const auto size : { 512, 2048 })
+    {
+        rumination::Spectrum spectrum;
+        rumination::SpectralTilt tilt;
+        rumination::SpectralGate gate;
+        rumination::SpectralFreeze freeze;
+        spectrum.prepare (size);
+        tilt.prepare (size, rate);
+        gate.prepare (size, rate);
+        freeze.prepare (size, rate);
+
+        // The burst is frozen part way through. Near the end the freeze goes off and the gate shuts.
+        Heard held, released;
+        for (int i = 0; i < second; ++i)
+        {
+            const auto holding = i > second / 12 && i < second / 2;
+            freeze.set ({ .freeze = holding, .blend = 1.0f });
+            const auto out = spectrum.tick ({ burstAt (i), burstAt (i) }, [&] (rumination::Bins left, rumination::Bins right) {
+                tilt.apply (left, right);
+                gate.apply (left, right);
+                freeze.apply (left, right);
+            });
+            if (i > second / 4 && i < second / 2)
+                held.add (out);
+            if (i > second / 2 + size)
+                released.add (out);
+        }
+        CHECK (held.sensible);
+        CHECK (held.peak > 0.1f);
+        CHECK (released.peak < 0.0001f);
+
+        gate.set ({ .thresholdDb = 12.0f });
+        Heard shut;
+        for (int i = 0; i < second / 10; ++i)
+        {
+            const auto out = spectrum.tick ({ burstAt (i), burstAt (i) }, [&] (rumination::Bins left, rumination::Bins right) { gate.apply (left, right); });
+            if (i > 2 * size)
+                shut.add (out);
+        }
+        CHECK (shut.peak < 0.01f);
+    }
 }

@@ -29,7 +29,29 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Slip.h` | Pitch shifter with a harmony voice, forwards and backwards |
 | `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan |
 | `Lorenz.h` | Four slow chaotic modulation sources |
+| `Spectrum.h` | Sound to frequency bins and back (an FFT), any size: the base for a spectral pedal |
+| `SpectralNodes.h` | What to do to the bins: tilt, gate and freeze, each on its own |
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
+
+### A spectral pedal
+
+One `Spectrum`, and the nodes you want in the function it calls with the bins:
+
+```cpp
+static constexpr int size = 512, latencySamples = size;   // the host is told, and bypass is as late
+
+const auto wet = spectrum.tick (in, [&] (Bins left, Bins right) {
+    tilt.apply (left, right);
+    gate.apply (left, right);
+    // your own: change left[k] and right[k]
+    freeze.apply (left, right);
+});
+```
+
+Mix the wet with a dry signal from an `engine::DryDelay` (`../../engine/DryDelay.h` from a capsule)
+prepared with the same size. Bigger sizes tell
+low and close notes apart; smaller ones are quicker and keep hits sharp (512 is 11 ms at 48 kHz, 2048 is
+43). Anything that distorts goes before the `Spectrum`, where it can add harmonics.
 
 ## Panel (`page/`)
 
@@ -49,6 +71,10 @@ A FINE button takes three things: a bool in `Parameters.h`, a `"reaction": "mome
 controls and the sound, in a browser. It loads the parts and the real sound blocks from this repo
 on GitHub (the commit in its links), so it works from anywhere that is online. The comment at its
 top is the guide. After changing `sound/`, run `sketch/build.sh` so the browser gets the same.
+
+`spectral.html` is the same for a spectral pedal: Spectral Five, with drive, tilt, bin gate, freeze and two
+empty slots for your own. `N` in its sound is the FFT size. Its sound is written out in the page, and the
+C++ for it is `Spectrum.h` and `SpectralNodes.h`.
 
 ## Pictures (`blender/`)
 

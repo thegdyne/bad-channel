@@ -59,8 +59,10 @@ TEST_CASE ("Bypassed, the plugin passes the dry input and duplicates mono", "[bu
     processor.processBlockBypassed (audio, midi);
     for (int i = 0; i < audio.getNumSamples(); ++i)
     {
-        CHECK (audio.getSample (0, i) == Approx (0.5f));
-        CHECK (audio.getSample (1, i) == Approx (mono ? 0.5f : -0.25f));
+        // As late as the plugin says it is, so silent until then.
+        const auto heard = i >= processor.getLatencySamples();
+        CHECK (audio.getSample (0, i) == Approx (heard ? 0.5f : 0.0f));
+        CHECK (audio.getSample (1, i) == Approx (! heard ? 0.0f : mono ? 0.5f : -0.25f));
     }
 }
 

@@ -166,6 +166,8 @@ namespace
 {
 // What a capsule may have besides read, prepare and process:
 //   static constexpr double tailSeconds            how long it sounds after its input stops
+//   static constexpr int latencySamples            how late its sound is: told to the host, and bypass
+//                                                  is delayed to match
 //   static constexpr std::array<const char*> notSaved   controls a project doesn't save
 //   static constexpr midiSelector, midiShared      controls that share a CC: midiShared has lists of
 //                                                  parameter ids, and midiSelector (a stepped
@@ -178,6 +180,8 @@ namespace
 //   void live (out)                                calls out (name, span of floats) for its page
 template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
+template <typename C>
+concept HasLatency = requires { { C::latencySamples } -> std::convertible_to<int>; };
 template <typename C>
 concept HasUnsaved = requires { C::notSaved.begin(); };
 template <typename C>
@@ -198,6 +202,15 @@ constexpr double tailOf()
         return C::tailSeconds;
     else
         return 0.0;
+}
+
+template <typename C>
+constexpr int latencyOf()
+{
+    if constexpr (HasLatency<C>)
+        return C::latencySamples;
+    else
+        return 0;
 }
 
 template <typename C>
@@ -286,6 +299,7 @@ PluginProcessor::PluginProcessor()
         add (p);
     sharedTargets.resize (static_cast<std::size_t> (getParameters().size()));
     sharedSelector = shareMidi<capsule::Capsule> (sharedTargets, [this] (const char* id) { return parameterIndex (id); });
+    setLatencySamples (latencyOf<capsule::Capsule>());
     startTimer (10);
 }
 
@@ -541,6 +555,7 @@ void PluginProcessor::changeProgramName (int index, const juce::String& newName)
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     dsp.prepare (sampleRate, capsule::Capsule::read (getter()));
+    dry.prepare (latencyOf<capsule::Capsule>());
 }
 
 void PluginProcessor::releaseResources() {}
@@ -550,6 +565,26 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     const auto input = layouts.getMainInputChannelSet();
     return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
         && (input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo());
+}
+
+void PluginProcessor::delayDry (juce::AudioBuffer<float>& buffer, bool hear) noexcept
+{
+    if constexpr (latencyOf<capsule::Capsule>() > 0)
+    {
+        auto* left = buffer.getWritePointer (0);
+        auto* right = buffer.getWritePointer (1);
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+        {
+            const auto [l, r] = dry.tick (left[i], right[i]);
+            if (hear)
+            {
+                left[i] = l;
+                right[i] = r;
+            }
+        }
+    }
+    else
+        juce::ignoreUnused (buffer, hear);
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
@@ -568,6 +603,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     // A mono input feeds both sides; from here on the buffer is stereo.
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, samples);
+    delayDry (buffer, false);
 
     passTempo (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
@@ -587,6 +623,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     // The capsule's DSP is not called: the input passes dry.
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, buffer.getNumSamples());
+    delayDry (buffer, true);
 }
 
 bool PluginProcessor::hasEditor() const

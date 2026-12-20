@@ -3,13 +3,26 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-// Zero added latency, and every setting survives save and reload.
+// The host is told the capsule's latency, and every setting survives save and reload.
 
-TEST_CASE ("Plugin adds no latency", "[latency]")
+namespace
+{
+// How late the capsule's sound is: its latencySamples, or 0 if it has none.
+template <typename C = capsule::Capsule>
+constexpr int capsuleLatency()
+{
+    if constexpr (requires { C::latencySamples; })
+        return C::latencySamples;
+    else
+        return 0;
+}
+}
+
+TEST_CASE ("The host is told the latency the capsule has", "[latency]")
 {
     PluginProcessor plugin;
     plugin.prepareToPlay (48000.0, 64);
-    CHECK (plugin.getLatencySamples() == 0);
+    CHECK (plugin.getLatencySamples() == capsuleLatency());
     plugin.releaseResources();
 }
 

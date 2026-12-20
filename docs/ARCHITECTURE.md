@@ -24,7 +24,8 @@ Stereo out; the input is mono or stereo. In `PluginProcessor::processBlock`:
    (`OutputGain.h` in the capsule): -60 to 0 dB, ramped over 20 ms to each new value, linear in
    amplitude. At its default (0 dB) the plugin passes audio through unchanged.
 
-No latency. The tail is none unless the capsule has `tailSeconds`. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
+No latency, unless the capsule has `latencySamples`: the host is told it, and bypass is as late, so
+switching it doesn't jump (`engine/DryDelay.h`, which a capsule can use for its own dry signal too). The tail is none unless the capsule has `tailSeconds`. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
 is still copied to both sides; the capsule's `process` is not called. (The example's gain, on
 re-enable, ramps from the last gain it rendered.)
 

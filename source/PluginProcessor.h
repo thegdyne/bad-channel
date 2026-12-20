@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Capsule.h>
+#include "engine/DryDelay.h"
 #include "engine/MidiLearn.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -70,6 +71,8 @@ private:
         applyMidi();
     }
     void receiveMidi (const juce::MidiBuffer& midi) noexcept;
+    // Keeps the input for bypass, as late as the capsule is; with `hear`, puts it in the buffer.
+    void delayDry (juce::AudioBuffer<float>& buffer, bool hear) noexcept;
     int parameterIndex (const juce::String& id) const;
 
     // The readout of control `id` with values from `get` (as getter()).
@@ -91,6 +94,7 @@ private:
     std::vector<std::vector<int>> sharedTargets;
     const void* sharedSelector = nullptr;
     capsule::Capsule dsp;
+    engine::DryDelay dry;
     engine::MidiLearn learn;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
