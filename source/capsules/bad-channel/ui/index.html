@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bad Channel</title>
+<!-- The link to the plugin. Opened in a browser there is no such file: the page runs alone, with no sound
+     (../handoff/sketch.html has sound). -->
+<script type="module" src="./plugin/plugin.js"></script>
+<!-- The panel parts. These addresses work from disk and in the plugin (source/ui/PageFiles.cmake). -->
+<link rel="stylesheet" href="../../../library/rumination-lab/page/lab.css">
+<script src="../../../library/rumination-lab/page/parts/strips.js"></script>
+<script src="../../../library/rumination-lab/page/lab.js"></script>
+<style>
+  /* The panel. Its boxes are drawn in faceplate.png: ../panel.json has the same numbers. */
+  .stage { width: 1240px; height: 925px; background-image: url("./assets/faceplate.png"); }
+  .stage > * { position: absolute; }
+  .top { left: 50px; width: 1140px; top: 16px; height: 34px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .top .right { justify-self: end; display: flex; align-items: center; gap: 12px; }
+  .top .pill-ctrl { min-width: 64px; }
+  #meter { width: 110px; }
+  .screen { left: 50px; top: 64px; width: 1140px; height: 205px; padding: 8px; }   /* the brass frame is in faceplate.png */
+  #scope { display: block; width: 100%; height: 100%; }
+  .box { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px 16px; }
+  #plateSwitch { left: 50px; top: 283px; width: 306px; height: 302px; }
+  #plate4T { left: 370px; top: 283px; width: 340px; height: 302px; }
+  #plate8B { left: 724px; top: 283px; width: 466px; height: 302px; }
+  #plateDegrade { left: 50px; top: 599px; width: 1140px; height: 304px; }
+  /* As in the sketch (library, sketch.css). */
+  .controls { display: flex; justify-content: space-around; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .controls .ctrl, .controls .fader-ctrl { min-width: 74px; }
+  .controls .ctrl { padding-top: 13px; }
+  .controls .ctrl > .cc-badge { top: -2px; right: auto; left: 50%; transform: translateX(-50%); }
+  .controls.faders { flex-wrap: nowrap; align-items: stretch; height: 250px; }
+  .controls.buttons { flex-wrap: nowrap; gap: 8px; }
+  .controls.buttons > * { flex: 1; }
+  .controls.buttons > .choice-row { flex: 3; }
+  #preampSwitch { margin: auto 0; }
+  #preampSwitch .choice-row { width: 100%; }
+  #preampSwitch .pill-btn { height: 62px; font-size: 17px; border-radius: 11px; }
+  .inset { border-radius: 8px; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 12px; background: rgba(8,5,2,0.4); box-shadow: inset 4px 5px 10px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,225,175,0.15); }
+  .degrade { display: flex; align-items: center; gap: 14px; }
+  #degradeButtons { flex: 0 0 162px; display: flex; flex-direction: column; gap: 9px; }
+  #degradeFaders { flex: 1; min-width: 0; gap: 4px; justify-content: space-between; }
+  #capWell { flex: 0 0 auto; }
+  #capRow { display: grid; grid-template-columns: auto auto; gap: 12px; }
+  .last { flex: 0 0 84px; display: flex; flex-direction: column; justify-content: space-between; height: 250px; }
+  .last #mixFader { height: 158px; }
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+    <div class="top">
+      <div class="subbrand">Rumination Lab</div>
+      <div class="nameplate picture"><img src="./assets/nameplate.png" alt="Bad Channel"></div>
+      <div class="right"><div id="fineButton"></div><div id="meter" title="Output, left and right, -60 to 0 dB"></div></div>
+    </div>
+
+    <div class="screen"><canvas id="scope" width="2360" height="400"></canvas></div>
+
+    <div class="box" id="plateSwitch">
+      <div class="section-label"><span>Preamp</span></div>
+      <div id="preampSwitch"></div>
+    </div>
+    <div class="box" id="plate4T">
+      <div class="section-label"><span>4-Track</span><span id="ftRoute"></span></div>
+      <div class="controls" id="ftKnobs1"></div>
+      <div class="controls" id="ftKnobs2"></div>
+      <div class="controls buttons" id="ftButtons" style="margin-top: auto;"></div>
+    </div>
+    <div class="box" id="plate8B">
+      <div class="section-label"><span>8-Bus</span><span id="ebRoute"></span></div>
+      <div class="controls" id="ebKnobs1"></div>
+      <div class="controls" id="ebKnobs2"></div>
+      <div class="controls buttons" id="ebButtons1"></div>
+      <div class="controls buttons" id="ebButtons2"></div>
+    </div>
+
+    <div class="box" id="plateDegrade">
+      <div class="section-label"><span>Degrade</span></div>
+      <div class="degrade">
+        <div id="degradeButtons">
+          <div id="degradeSwitch"></div>
+          <div class="section-label"><span>Noise Reduction</span></div>
+          <div id="noiseRedSwitch"></div>
+          <div class="section-label"><span>Tape Speed</span></div>
+          <div id="speedSwitch"></div>
+          <div class="section-label"><span>Blow a Cap</span></div>
+          <div id="bangSwitch"></div>
+        </div>
+        <div class="controls faders" id="degradeFaders"></div>
+        <div class="inset" id="capWell">
+          <div class="section-label"><span>Caps</span></div>
+          <div id="capRow"></div>
+        </div>
+        <div class="last">
+          <div class="controls faders" id="mixFader"></div>
+          <div class="controls" id="outputKnob"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const plugin = window.plugin;   // undefined in a browser
+
+  // ---- controls, as in the sketch. The plugin has the same ids, ranges and defaults (../Parameters.h) ----
+  const c = Lab.controls([
+    { id: "ft_trim",      name: "Trim",     min: 0,     max: 40,    def: 14,   unit: "dB",  cc: 21 },
+    { id: "ft_low",       name: "Low",      min: -10,   max: 10,    def: 0,    unit: "dB",  cc: 22 },
+    { id: "ft_mid",       name: "Mid",      min: -12,   max: 12,    def: 0,    unit: "dB",  cc: 23 },
+    { id: "ft_mid_freq",  name: "Mid Freq", min: 250,   max: 5000,  def: 1000, unit: "Hz",  cc: 24, skew: 0.3 },
+    { id: "ft_high",      name: "High",     min: -10,   max: 10,    def: 0,    unit: "dB",  cc: 25 },
+    { id: "ft_level",     name: "Level",    min: -40,   max: 12,    def: 0,    unit: "dB",  cc: 26 },
+
+    { id: "eb_trim",        name: "Trim",    min: 0,     max: 40,    def: 14,   unit: "dB",  cc: 41 },
+    { id: "eb_low",         name: "Low",     min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 42 },
+    { id: "eb_lomid",       name: "Lo Mid",  min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 43 },
+    { id: "eb_lomid_freq",  name: "Lo Freq", min: 45,    max: 3000,  def: 300,  unit: "Hz",  cc: 44, skew: 0.33 },
+    { id: "eb_himid",       name: "Hi Mid",  min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 45 },
+    { id: "eb_himid_freq",  name: "Hi Freq", min: 500,   max: 18000, def: 3000, unit: "Hz",  cc: 46, skew: 0.33 },
+    { id: "eb_himid_width", name: "Width",   min: 0.083, max: 3,     def: 2,    unit: "oct", cc: 47, skew: 0.5 },
+    { id: "eb_high",        name: "High",    min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 48 },
+
+    { id: "tape_drive",   name: "Drive",    min: 0, max: 1, def: 0.35, unit: "%", cc: 51 },
+    { id: "tape_wear",    name: "Wear",     min: 0, max: 1, def: 0.3,  unit: "%", cc: 52 },
+    { id: "tape_drift",   name: "Drift",    min: 0, max: 1, def: 0.35, unit: "%", cc: 53 },
+    { id: "tape_dropout", name: "Dropouts", min: 0, max: 1, def: 0.25, unit: "%", cc: 54 },
+    { id: "tape_hiss",    name: "Hiss",     min: 0, max: 1, def: 0.25, unit: "%", cc: 55 },
+    { id: "cap_leak",     name: "Leak",     min: 0, max: 1, def: 0.3,  unit: "%", cc: 56 },
+    { id: "cap_bangs",    name: "Bangs",    min: 0, max: 1, def: 0.25, unit: "%", cc: 57 },
+    { id: "damage",       name: "Damage",   min: 0, max: 1, def: 0.5,  unit: "%", cc: 58 },
+    { id: "mix",          name: "Degrade Mix",      min: 0, max: 1, def: 1,    unit: "%", cc: 59 },
+
+    { id: "output",       name: "Output",   min: -24, max: 12, def: 0, unit: "dB", cc: 27 },
+
+    { id: "preamp",     name: "Preamp",    labels: ["4-Track", "8-Bus", "4 > 8"], def: 0, cc: 81 },
+    { id: "eb_lowcut",  name: "Low Cut",   kind: "toggle", def: 0, cc: 82 },
+    { id: "eb_eq_in",   name: "EQ In",     kind: "toggle", def: 1, cc: 83 },
+    { id: "degrade",    name: "Degrade",   kind: "toggle", def: 0, cc: 84 },
+    { id: "noise_red",  name: "Noise Red", labels: ["Off", "On", "Broken"], def: 0, cc: 85 },
+    { id: "tape_speed", name: "Speed",     labels: ["Slow", "Fast"], def: 1, cc: 86 },
+    { id: "bang",       name: "Bang",      kind: "trigger", cc: 87 },
+
+    { id: "fine",       name: "Fine",      kind: "toggle", def: 0, cc: 99 },
+
+    { id: "ft_flavor",  name: "Flavour",   labels: ["Neutral", "Warm", "Scoop", "Fizz"], def: 0, cc: 101 },
+    { id: "ft_reset",   name: "Reset",     kind: "trigger", cc: 102 },
+    { id: "eb_flavor",  name: "Flavour",   labels: ["Neutral", "Punch", "Scoop", "Crisp"], def: 0, cc: 103 },
+    { id: "eb_reset",   name: "Reset",     kind: "trigger", cc: 104 }
+  ]);
+
+  const put = (id, part) => { document.getElementById(id).appendChild(part.el); return part; };
+
+  put("preampSwitch", Lab.choice(c.preamp));
+
+  put("ftKnobs1", Lab.knob(c.ft_trim, { colour: "var(--amber)" }));
+  put("ftKnobs1", Lab.knob(c.ft_low, { colour: "var(--amber)" }));
+  put("ftKnobs1", Lab.knob(c.ft_mid, { colour: "var(--amber)" }));
+  put("ftKnobs2", Lab.knob(c.ft_mid_freq, { colour: "var(--amber)" }));
+  put("ftKnobs2", Lab.knob(c.ft_high, { colour: "var(--amber)" }));
+  put("ftKnobs2", Lab.knob(c.ft_level, { colour: "var(--amber)" }));
+  const ftFlavour = put("ftButtons", Lab.choice(c.ft_flavor));
+  const ftReset = put("ftButtons", Lab.button(c.ft_reset));
+
+  put("ebKnobs1", Lab.knob(c.eb_trim, { colour: "var(--cyan)" }));
+  put("ebKnobs1", Lab.knob(c.eb_low, { colour: "var(--cyan)" }));
+  put("ebKnobs1", Lab.knob(c.eb_lomid, { colour: "var(--cyan)" }));
+  put("ebKnobs1", Lab.knob(c.eb_lomid_freq, { colour: "var(--cyan)" }));
+  put("ebKnobs2", Lab.knob(c.eb_himid, { colour: "var(--cyan)" }));
+  put("ebKnobs2", Lab.knob(c.eb_himid_freq, { colour: "var(--cyan)" }));
+  put("ebKnobs2", Lab.knob(c.eb_himid_width, { colour: "var(--cyan)" }));
+  put("ebKnobs2", Lab.knob(c.eb_high, { colour: "var(--cyan)" }));
+  put("ebButtons1", Lab.button(c.eb_lowcut));
+  put("ebButtons1", Lab.button(c.eb_eq_in));
+  const ebFlavour = put("ebButtons2", Lab.choice(c.eb_flavor));
+  const ebReset = put("ebButtons2", Lab.button(c.eb_reset));
+
+  const degradeButton = put("degradeSwitch", Lab.button(c.degrade));
+  put("noiseRedSwitch", Lab.choice(c.noise_red));
+  put("speedSwitch", Lab.choice(c.tape_speed));
+  put("bangSwitch", Lab.button(c.bang));
+
+  put("degradeFaders", Lab.fader(c.tape_drive));
+  put("degradeFaders", Lab.fader(c.tape_wear));
+  put("degradeFaders", Lab.fader(c.tape_drift));
+  put("degradeFaders", Lab.fader(c.tape_dropout));
+  put("degradeFaders", Lab.fader(c.tape_hiss));
+  put("degradeFaders", Lab.fader(c.cap_leak));
+  put("degradeFaders", Lab.fader(c.cap_bangs));
+  put("degradeFaders", Lab.fader(c.damage));
+
+  const caps = [
+    put("capRow", Lab.capacitor({ name: "C1", colour: "var(--coral)" })),
+    put("capRow", Lab.capacitor({ name: "C2", colour: "var(--coral)" })),
+    put("capRow", Lab.capacitor({ name: "C3", colour: "var(--coral)" })),
+    put("capRow", Lab.capacitor({ name: "C4", colour: "var(--coral)" }))
+  ];
+
+  // The bangs have one control, Bang. The valves only show the charge, so their own buttons are hidden.
+  for (const cap of caps) cap.button.style.display = "none";
+
+  put("mixFader", Lab.fader(c.mix));
+  put("outputKnob", Lab.knob(c.output));
+
+  put("fineButton", Lab.fineButton(c.fine));
+
+  // ---- flavours ----
+
+  // What each sets its preamp's controls to, in this order. The plugin sends the tables (../Capsule.h), so in a
+  // browser the buttons do nothing.
+  const FT_IDS = ["ft_trim", "ft_low", "ft_mid", "ft_mid_freq", "ft_high", "ft_level"];
+  const EB_IDS = ["eb_trim", "eb_low", "eb_lomid", "eb_lomid_freq", "eb_himid", "eb_himid_freq", "eb_himid_width", "eb_high", "eb_lowcut", "eb_eq_in"];
+
+  // A click sets the knobs from here, so it works while the host isn't playing. A CC is the plugin's to act on.
+  // The lit button is the one the knobs match: none, once you've turned one.
+  function flavours(row, reset, ids) {
+    const buttons = [...row.el.querySelectorAll("button")];
+    let table = [];
+    const value = (k, i) => table[k * ids.length + i];
+    const same = (a, b) => Math.abs(a - b) <= 0.01 + 0.002 * Math.abs(b);
+    const apply = k => { if (table.length) ids.forEach((id, i) => c[id].setScaledValue(value(k, i))); };
+    const light = () => buttons.forEach((b, k) => b.classList.toggle("active", table.length > 0 && ids.every((id, i) => same(c[id].getScaledValue(), value(k, i)))));
+    buttons.forEach((b, k) => b.addEventListener("click", () => { apply(k); light(); }));
+    reset.el.querySelector("button").addEventListener("click", () => apply(0));
+    for (const id of ids) c[id].valueChangedEvent.addListener(light);
+    light();
+    return list => { table = list; light(); };
+  }
+  const setFtFlavours = flavours(ftFlavour, ftReset, FT_IDS);
+  const setEbFlavours = flavours(ebFlavour, ebReset, EB_IDS);
+
+  // ---- the display ----
+
+  const scopeCanvas = document.getElementById("scope");
+  const scopeCtx = scopeCanvas.getContext("2d");
+  const SCOPE_W = 1180, SCOPE_H = 200;   // drawn at twice this, so it stays sharp
+  scopeCtx.setTransform(scopeCanvas.width / SCOPE_W, 0, 0, scopeCanvas.height / SCOPE_H, 0, 0);
+  const hitMeter = Lab.meter(document.getElementById("meter"), 2);
+
+
+  const plate4T = document.getElementById("plate4T");
+  const plate8B = document.getElementById("plate8B");
+
+  // Each plate says what its preamp is doing. One that is not in use is dimmed, but its knobs still work.
+  const dimUnused = () => {
+    const pre = c.preamp.getScaledValue();
+    plate4T.style.opacity = pre === 1 ? "0.42" : "1";
+    plate8B.style.opacity = pre === 0 ? "0.42" : "1";
+    document.getElementById("ftRoute").textContent = ["In use", "Not in use", "1st: feeds the 8-Bus"][pre];
+    document.getElementById("ebRoute").textContent = ["Not in use", "In use", "2nd: fed by the 4-Track"][pre];
+  };
+  // The same for everything Degrade switches on and off.
+  const dimDegrade = () => {
+    const on = c.degrade.isOn();
+    degradeButton.text(on ? "Degrade is On" : "Degrade is Off");
+    for (const id of ["noiseRedSwitch", "speedSwitch", "bangSwitch", "degradeFaders", "capWell", "mixFader"]) {
+      document.getElementById(id).style.opacity = on ? "1" : "0.42";
+    }
+  };
+  c.degrade.valueChangedEvent.addListener(dimDegrade);
+  dimDegrade();
+  c.preamp.valueChangedEvent.addListener(dimUnused);
+  dimUnused();
+
+
+  // What the plugin last sent (live() in ../Capsule.h).
+  const heard = {
+    rate: [48000], state: [0, 0, 0, 20], charge: [0, 0, 0, 0], burst: [0, 0, 0, 0],
+    low: new Array(256).fill(0), high: new Array(256).fill(0), drift: new Array(128).fill(0), drop: new Array(128).fill(1)
+  };
+
+  // The filters' own maths, to draw their curves from the controls: the same formulas as ../Filters.h, with the
+  // frequencies and widths of ../Preamps.h and ../Degrade.h.
+  function makeBiquad() {
+    return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0 };
+  }
+  function biquadMagSq(q, cw, sw, c2w, s2w) {
+    const nr = q.b0 + q.b1 * cw + q.b2 * c2w;
+    const ni = -q.b1 * sw - q.b2 * s2w;
+    const dr = 1 + q.a1 * cw + q.a2 * c2w;
+    const di = -q.a1 * sw - q.a2 * s2w;
+    const den = dr * dr + di * di;
+    return den > 1e-12 ? (nr * nr + ni * ni) / den : 1;
+  }
+  function setLPF(q, sr, fc, Q) {
+    const f = Math.max(20, Math.min(sr * 0.45, fc));
+    const w = 2 * Math.PI * f / sr;
+    const cs = Math.cos(w), sn = Math.sin(w);
+    const al = sn / (2 * Q);
+    const a0 = 1 + al;
+    q.b0 = ((1 - cs) * 0.5) / a0;
+    q.b1 = (1 - cs) / a0;
+    q.b2 = q.b0;
+    q.a1 = (-2 * cs) / a0;
+    q.a2 = (1 - al) / a0;
+  }
+  function setHPF(q, sr, fc, Q) {
+    const f = Math.max(20, Math.min(sr * 0.45, fc));
+    const w = 2 * Math.PI * f / sr;
+    const cs = Math.cos(w), sn = Math.sin(w);
+    const al = sn / (2 * Q);
+    const a0 = 1 + al;
+    q.b0 = ((1 + cs) * 0.5) / a0;
+    q.b1 = -(1 + cs) / a0;
+    q.b2 = q.b0;
+    q.a1 = (-2 * cs) / a0;
+    q.a2 = (1 - al) / a0;
+  }
+  function setHP1(q, sr, fc) {
+    const k = Math.tan(Math.PI * fc / sr);
+    q.b0 = 1 / (1 + k);
+    q.b1 = -q.b0;
+    q.b2 = 0;
+    q.a1 = (k - 1) / (k + 1);
+    q.a2 = 0;
+  }
+  function setLowShelf(q, sr, fc, db) {
+    const A = Math.pow(10, db / 40);
+    const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+    const cs = Math.cos(w), sn = Math.sin(w);
+    const sq = 2 * Math.sqrt(A) * (sn * 0.7071);
+    const a0 = (A + 1) + (A - 1) * cs + sq;
+    q.b0 = (A * ((A + 1) - (A - 1) * cs + sq)) / a0;
+    q.b1 = (2 * A * ((A - 1) - (A + 1) * cs)) / a0;
+    q.b2 = (A * ((A + 1) - (A - 1) * cs - sq)) / a0;
+    q.a1 = (-2 * ((A - 1) + (A + 1) * cs)) / a0;
+    q.a2 = ((A + 1) + (A - 1) * cs - sq) / a0;
+  }
+  function setHighShelf(q, sr, fc, db) {
+    const A = Math.pow(10, db / 40);
+    const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+    const cs = Math.cos(w), sn = Math.sin(w);
+    const sq = 2 * Math.sqrt(A) * (sn * 0.7071);
+    const a0 = (A + 1) - (A - 1) * cs + sq;
+    q.b0 = (A * ((A + 1) + (A - 1) * cs + sq)) / a0;
+    q.b1 = (-2 * A * ((A - 1) + (A + 1) * cs)) / a0;
+    q.b2 = (A * ((A + 1) + (A - 1) * cs - sq)) / a0;
+    q.a1 = (2 * ((A - 1) - (A + 1) * cs)) / a0;
+    q.a2 = ((A + 1) - (A - 1) * cs - sq) / a0;
+  }
+  function setPeak(q, sr, fc, db, Q) {
+    const A = Math.pow(10, db / 40);
+    const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+    const cs = Math.cos(w), sn = Math.sin(w);
+    const al = sn / (2 * Q);
+    const a0 = 1 + al / A;
+    q.b0 = (1 + al * A) / a0;
+    q.b1 = (-2 * cs) / a0;
+    q.b2 = (1 - al * A) / a0;
+    q.a1 = (-2 * cs) / a0;
+    q.a2 = (1 - al / A) / a0;
+  }
+  function feel(x) { return x < 1 ? x * (2 - x) : 1 + (x - 1) * 0.5; }
+
+  const BINS = 64;
+  const curve = (filters, rate) => Array.from({ length: BINS }, (_, i) => {
+    const w = 2 * Math.PI * Math.min(rate * 0.48, 20 * Math.pow(1000, i / (BINS - 1))) / rate;
+    const gain = filters.reduce((m, q) => m * biquadMagSq(q, Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)), 1);
+    return Math.max(-24, Math.min(24, 10 * Math.log10(Math.max(1e-6, gain))));
+  });
+
+  // Everything the display shows, from what the plugin sent and the controls.
+  function sceneNow() {
+    const v = id => c[id].getScaledValue(), rate = heard.rate[0];
+    const filter = (set, ...args) => { const q = makeBiquad(); set(q, rate, ...args); return q; };
+    const [sat4T, sat8B, bang, leakHz] = heard.state;
+    const degOn = c.degrade.isOn(), slow = v("tape_speed") < 0.5, dmg = v("damage");
+    const ebLC = c.eb_lowcut.isOn(), ebEq = c.eb_eq_in.isOn();
+    const worn = feel(Math.min(1.6, v("tape_wear") * (dmg < 0.5 ? dmg * 2 : 1 + (dmg - 0.5) * 2.8)));
+    const top = slow ? 13500 : 18000, wornTop = Math.max(1600, top * Math.pow(2500 / top, worn));
+    return {
+      pre: v("preamp"), degOn, dmg, slow, nr: v("noise_red"), bang, sat4T, sat8B,
+      ftTrim: v("ft_trim"), ebTrim: v("eb_trim"), ebLC, ebEq,
+      viewMin: heard.low, viewMax: heard.high, viewDrift: heard.drift, viewDrop: heard.drop,
+      c4t: curve([
+        filter(setHPF, 42, 0.707), filter(setLPF, 14000, 0.707), filter(setLowShelf, 100, v("ft_low")),
+        filter(setPeak, v("ft_mid_freq"), v("ft_mid"), 0.85), filter(setHighShelf, 10000, v("ft_high"))
+      ], rate),
+      c8b: curve([
+        ...(ebLC ? [filter(setHP1, 75), filter(setHPF, 75, 1)] : []),
+        ...(ebEq ? [
+          filter(setLowShelf, 80, v("eb_low")), filter(setPeak, v("eb_lomid_freq"), v("eb_lomid"), 0.67),
+          filter(setPeak, v("eb_himid_freq"), v("eb_himid"), 1 / (2 * Math.sinh(0.34657 * v("eb_himid_width")))),
+          filter(setHighShelf, 12000, v("eb_high"))
+        ] : [])
+      ], rate),
+      cDeg: degOn ? curve([
+        filter(setLPF, wornTop, 0.5412), filter(setLPF, wornTop, 1.3066), filter(setHPF, 24 + worn * 126, 0.7), filter(setHPF, leakHz, 0.65)
+      ], rate) : null
+    };
+  }
+
+  const FREQ_MARKS = [
+    { hz: 50, label: "50" },
+    { hz: 100, label: "100" },
+    { hz: 300, label: "300" },
+    { hz: 1000, label: "1k" },
+    { hz: 3000, label: "3k" },
+    { hz: 10000, label: "10k" }
+  ];
+  const LOG_MIN = Math.log(20);
+  const LOG_SPAN = Math.log(20000) - LOG_MIN;
+
+  function drawDisplay(sc) {
+    const w = SCOPE_W;
+    const h = SCOPE_H;
+    scopeCtx.fillStyle = "#080808";
+    scopeCtx.fillRect(0, 0, w, h);
+
+    // Bang flash across screen
+    if (sc.bang > 0.02) {
+      scopeCtx.fillStyle = "rgba(251, 113, 133, " + Math.min(0.35, sc.bang * 0.35).toFixed(2) + ")";
+      scopeCtx.fillRect(0, 0, w, h);
+    }
+
+    const dbToY = (db) => {
+      const norm = Math.max(0, Math.min(1, (db + 24) / 48));
+      return h - 22 - norm * (h - 54);
+    };
+
+    // Horizontal dB grid (+12, 0, -12 dB)
+    scopeCtx.lineWidth = 1;
+    const dbGrid = [12, 0, -12];
+    for (let i = 0; i < dbGrid.length; i++) {
+      const y = dbToY(dbGrid[i]);
+      scopeCtx.strokeStyle = dbGrid[i] === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)";
+      scopeCtx.beginPath();
+      scopeCtx.moveTo(0, y);
+      scopeCtx.lineTo(w, y);
+      scopeCtx.stroke();
+    }
+
+    // Vertical log frequency grid & labels
+    scopeCtx.font = "13px monospace";
+    for (let i = 0; i < FREQ_MARKS.length; i++) {
+      const x = ((Math.log(FREQ_MARKS[i].hz) - LOG_MIN) / LOG_SPAN) * w;
+      scopeCtx.strokeStyle = "rgba(255,255,255,0.06)";
+      scopeCtx.beginPath();
+      scopeCtx.moveTo(x, 30);
+      scopeCtx.lineTo(x, h - 22);
+      scopeCtx.stroke();
+      scopeCtx.fillStyle = "rgba(255,255,255,0.34)";
+      scopeCtx.fillText(FREQ_MARKS[i].label, x + 4, h - 7);
+    }
+
+    // dB edge labels
+    scopeCtx.fillStyle = "rgba(255,255,255,0.32)";
+    scopeCtx.fillText("+12", 8, dbToY(12) - 4);
+    scopeCtx.fillText("0dB", 8, dbToY(0) - 4);
+    scopeCtx.fillText("-12", 8, dbToY(-12) - 4);
+
+    const pre = sc.pre;
+    const use4T = pre === 0 || pre === 2;
+    const use8B = pre === 1 || pre === 2;
+    const series = pre === 2;   // each keeps its own curve, and a dashed line shows the two added up
+    const bins = sc.c4t ? sc.c4t.length : 0;
+
+    if (bins > 1) {
+      const step = w / (bins - 1);
+
+      // Degrade wear/leak envelope shading
+      if (sc.degOn && sc.cDeg) {
+        scopeCtx.fillStyle = "rgba(251, 113, 133, 0.08)";
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, h - 22);
+        for (let i = 0; i < bins; i++) {
+          scopeCtx.lineTo(i * step, dbToY(sc.cDeg[i]));
+        }
+        scopeCtx.lineTo(w, h - 22);
+        scopeCtx.closePath();
+        scopeCtx.fill();
+
+        scopeCtx.strokeStyle = "rgba(251, 113, 133, 0.6)";
+        scopeCtx.lineWidth = 1.5;
+        scopeCtx.setLineDash([5, 4]);
+        scopeCtx.beginPath();
+        for (let i = 0; i < bins; i++) {
+          const x = i * step;
+          const y = dbToY(sc.cDeg[i]);
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+        scopeCtx.setLineDash([]);
+      }
+
+      // 4-Track EQ curve (amber)
+      if (sc.c4t) {
+        const a4 = use4T ? 0.92 : 0.22;
+        if (use4T) {
+          scopeCtx.fillStyle = "rgba(245, 185, 65, " + (0.07 + sc.sat4T * 0.14).toFixed(2) + ")";
+          scopeCtx.beginPath();
+          scopeCtx.moveTo(0, dbToY(0));
+          for (let i = 0; i < bins; i++) scopeCtx.lineTo(i * step, dbToY(sc.c4t[i]));
+          scopeCtx.lineTo(w, dbToY(0));
+          scopeCtx.closePath();
+          scopeCtx.fill();
+        }
+        scopeCtx.strokeStyle = "rgba(245, 185, 65, " + a4 + ")";
+        scopeCtx.lineWidth = use4T ? 2.4 : 1.3;
+        scopeCtx.beginPath();
+        for (let i = 0; i < bins; i++) {
+          const x = i * step;
+          const y = dbToY(sc.c4t[i]);
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+      }
+
+      // 8-Bus EQ curve (cyan)
+      if (sc.c8b) {
+        const a8 = use8B ? 0.92 : 0.22;
+        if (use8B) {
+          scopeCtx.fillStyle = "rgba(100, 210, 225, " + (0.07 + sc.sat8B * 0.14).toFixed(2) + ")";
+          scopeCtx.beginPath();
+          scopeCtx.moveTo(0, dbToY(0));
+          for (let i = 0; i < bins; i++) scopeCtx.lineTo(i * step, dbToY(sc.c8b[i]));
+          scopeCtx.lineTo(w, dbToY(0));
+          scopeCtx.closePath();
+          scopeCtx.fill();
+        }
+        scopeCtx.strokeStyle = "rgba(100, 210, 225, " + a8 + ")";
+        scopeCtx.lineWidth = use8B ? 2.4 : 1.3;
+        scopeCtx.beginPath();
+        for (let i = 0; i < bins; i++) {
+          const x = i * step;
+          const y = dbToY(sc.c8b[i]);
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+      }
+
+      // The two in series: what actually reaches the output
+      if (series && sc.c4t && sc.c8b) {
+        scopeCtx.strokeStyle = "rgba(245, 240, 225, 0.7)";
+        scopeCtx.lineWidth = 1.4;
+        scopeCtx.setLineDash([7, 5]);
+        scopeCtx.beginPath();
+        for (let i = 0; i < bins; i++) {
+          const x = i * step;
+          const y = dbToY(sc.c4t[i] + sc.c8b[i]);
+          if (i === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+        scopeCtx.setLineDash([]);
+        const at = Math.round(bins * 0.7);
+        scopeCtx.fillStyle = "rgba(245, 240, 225, 0.8)";
+        scopeCtx.fillText("TOTAL", at * step, Math.max(44, dbToY(sc.c4t[at] + sc.c8b[at]) - 8));
+      }
+    }
+
+    // The last few seconds of output, oldest on the left: each column is the real lowest and highest
+    // sample in 1/60 s. Dropouts darken the moment they happened.
+    const midY = dbToY(0);
+    const cols = sc.viewMin.length;
+    const colW = w / cols;
+    scopeCtx.lineWidth = colW * 0.7;
+    for (let i = 0; i < cols; i++) {
+      const x = (i + 0.5) * colW;
+      const alpha = 0.5 * Math.max(0.15, Math.min(1, sc.viewDrop[i >> 1]));
+      scopeCtx.strokeStyle = "rgba(235, 240, 245, " + alpha.toFixed(2) + ")";
+      scopeCtx.beginPath();
+      scopeCtx.moveTo(x, midY - sc.viewMax[i] * h * 0.34 - 0.5);
+      scopeCtx.lineTo(x, midY - sc.viewMin[i] * h * 0.34 + 0.5);
+      scopeCtx.stroke();
+    }
+
+    // Tape speed line through the waveform, over the same few seconds
+    scopeCtx.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const x = (i + 0.5) * colW;
+      const y = midY - sc.viewDrift[i >> 1] * (h * 0.28);
+      if (i === 0) scopeCtx.moveTo(x, y);
+      else scopeCtx.lineTo(x, y);
+    }
+    scopeCtx.strokeStyle = sc.degOn ? "rgba(251, 113, 133, 0.9)" : "rgba(251, 113, 133, 0.25)";
+    scopeCtx.lineWidth = 1.5;
+    scopeCtx.stroke();
+
+    // Top HUD readouts (Spectral Five style)
+    scopeCtx.font = "14px monospace";
+    const sat4Pct = Math.round(sc.sat4T * 100);
+    const sat8Pct = Math.round(sc.sat8B * 100);
+
+    scopeCtx.fillStyle = use4T ? "rgba(245, 185, 65, 0.95)" : "rgba(245, 185, 65, 0.35)";
+    scopeCtx.fillText("4-TRACK  TRM +" + Math.round(sc.ftTrim) + "dB  CLIP " + sat4Pct + "%", 12, 22);
+
+    scopeCtx.fillStyle = use8B ? "rgba(100, 210, 225, 0.95)" : "rgba(100, 210, 225, 0.35)";
+    scopeCtx.fillText("8-BUS  TRM +" + Math.round(sc.ebTrim) + "dB  " + (sc.ebLC ? "LC75 " : "") + (sc.ebEq ? "EQ " : "BYP ") + "CLIP " + sat8Pct + "%", 385, 22);
+
+    if (series) {
+      scopeCtx.fillStyle = "rgba(245, 240, 225, 0.95)";
+      scopeCtx.fillText(">>>", 312, 22);
+    }
+
+    const nrLabel = sc.nr === 1 ? "ON" : (sc.nr === 2 ? "BRK" : "OFF");
+    scopeCtx.fillStyle = sc.degOn ? "rgba(251, 113, 133, 0.95)" : "rgba(251, 113, 133, 0.4)";
+    scopeCtx.fillText("DEGRADE " + (sc.degOn ? "ON" : "OFF") + "  DMG " + Math.round(sc.dmg * 100) + "%  " + (sc.slow ? "SLOW" : "FAST") + "  NR " + nrLabel, w - 355, 22);
+  }
+
+
+  // Once a screen frame at most, after a control or the sound has changed.
+  let waiting = false;
+  function redraw() {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => {
+      waiting = false;
+      drawDisplay(sceneNow());
+      caps.forEach((cap, i) => cap.show(heard.charge[i], heard.burst[i]));
+    });
+  }
+  Object.values(c).forEach(control => control.valueChangedEvent.addListener(redraw));
+  redraw();
+
+  Lab.fit(document.getElementById("stage"), ...(plugin ? [0, 0] : [20, 20]));
+
+  if (plugin) {
+    // Not the Flavours: their buttons act on the knobs (above).
+    for (const [id, control] of Object.entries(c)) if (control !== c.ft_flavor && control !== c.eb_flavor) plugin.link(id, control);
+    plugin.onLive((live, changed) => {
+      if (changed.includes("out")) hitMeter(live.out);
+      if (changed.includes("ftFlavours")) setFtFlavours(live.ftFlavours);
+      if (changed.includes("ebFlavours")) setEbFlavours(live.ebFlavours);
+      for (const name of changed) if (name in heard) heard[name] = live[name];
+      if (changed.some(name => name in heard)) redraw();
+    });
+  }
+});
+</script>
+</body>
+</html>

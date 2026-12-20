@@ -12,7 +12,8 @@ in every capsule, all in namespace `capsule`: its parameter lists (`Parameters.h
 (`midi-map.json`), its page or its controls, with its images and fonts (`ui/`), and its own tests (`tests/`). Everything else
 in `source/` is the framework. `CAPSULE_DIR` in CMakeLists.txt picks the capsule: it is on the
 include path, so the framework includes `<Capsule.h>` and `<Parameters.h>` by name, and CMake
-builds only that capsule's sources, `ui/` folder, map and tests. There is one capsule, `example`.
+builds only that capsule's sources, `ui/` folder, map and tests. The capsules are `example` and
+`bad-channel` (built here).
 
 ## Signal path
 
@@ -20,14 +21,22 @@ Stereo out; the input is mono or stereo. In `PluginProcessor::processBlock`:
 
 1. MIDI CCs are applied to parameters (`receiveMidi`, see SPEC.md "MIDI control").
 2. A mono input is copied to the right channel.
-3. The capsule's `process`, in place. The example capsule applies Output Gain
-   (`OutputGain.h` in the capsule): -60 to 0 dB, ramped over 20 ms to each new value, linear in
-   amplitude. At its default (0 dB) the plugin passes audio through unchanged.
+3. The capsule's `process`, in place. Bad Channel (`Capsule.h`): `Preamps` (the 4-track, the 8-bus, or the first
+   into the second), then `Degrade` (capacitors, tape drive, wear, drift, dropouts, hiss, noise reduction, Degrade
+   Mix), then Output and the limiter. Both are by ear from `handoff/sketch.html`. `Filters.h` has the filters, the
+   clipping curves and the 4 times oversampling. Controls and the Lorenz attractors are worked out every 32 samples,
+   counted from the start, so the host's buffer size doesn't matter. Each copy of the plugin has its own random seed.
+
+Bad Channel tells the host no latency. With Degrade on, the sound and the dry side of Degrade Mix are both 10 ms
+late, which is the tape's delay and part of the sound. With it off the delay is out of the path.
+
+A Flavour is an action: when one changes (a CC or automation), or a Reset is pressed, the capsule sets that preamp's
+knobs through `takeMoves`. On the page a click sets the knobs directly, so it works while the host isn't playing, and
+the lit button is the one the knobs match. Flavours aren't saved, so loading a project never sets the knobs again.
 
 No latency, unless the capsule has `latencySamples`: the host is told it, and bypass is as late, so
 switching it doesn't jump (`engine/DryDelay.h`, which a capsule can use for its own dry signal too). The tail is none unless the capsule has `tailSeconds`. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
-is still copied to both sides; the capsule's `process` is not called. (The example's gain, on
-re-enable, ramps from the last gain it rendered.)
+is still copied to both sides; the capsule's `process` is not called.
 
 ## Parameters
 

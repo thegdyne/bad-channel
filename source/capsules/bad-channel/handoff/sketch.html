@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  RUMINATION LAB SKETCH. A pedal tried out in a browser. Change this file; nothing else is needed.
+
+  IF YOU ARE AN AI AND SOMEONE GAVE YOU THIS FILE:
+  Your job is to turn their idea for an audio effect into a working version of this file, which they open in
+  Chrome and play. Later it is turned into a real plugin (C++), so what is here has to be complete and exact.
+  1. If they haven't said what the pedal does, ask. Ask at most three short questions, then build it.
+  2. The pedal below (drive, delay, reverb) is only an example. Replace its panel, controls, wiring and sound.
+     Put the pedal's name in the title and the nameplate.
+  3. Always reply with the whole file, ready to save as .html and open. Never a fragment, and never "the rest is
+     unchanged". Keep this comment and the six library links in the head exactly as they are.
+  4. Then say in a few lines what you changed and what to listen for.
+  5. Change only what they ask for. Keep every other control, id, range and cc as it was.
+  6. If a red error shows in the bar at the top of the page, ask them to paste it, and fix that.
+  7. When they say it is finished, fill in NOTES at the end of the file.
+
+  Rules for whoever edits it, people or AI:
+  - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
+  - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened.
+  - Take each cc from CONTROLLER below, and use each one once.
+  - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
+  - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
+    wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
+  - The controls come from Lab. Don't draw your own knobs, faders or buttons, or restyle these.
+  - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
+  - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
+  - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own.
+  - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
+
+  CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
+  control's cc decides which knob, fader or button under the hands moves it. The last digit is the position, 1 to 8
+  from the left.
+                        first group     second group
+    encoders (knobs)    21 to 28        41 to 48
+    faders              51 to 58        71 to 78        and the one big fader: 59
+    buttons             81 to 87        101 to 107
+    encoder pushes      111 to 118      91 to 98
+  - Use the first group for what is played, then the second. Go in the panel's order, left to right then down, with
+    no gaps: five knobs are 21, 22, 23, 24, 25.
+  - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
+  - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
+  - Use no other numbers. 99 is the plugin's FINE button. If these run out, leave cc out of the least important ones.
+  - Once a control has its cc it keeps it. A new control takes the next free one.
+
+  PANEL pieces (CSS classes):
+    panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
+    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
+    section-label, hairline, nameplate, subbrand.
+
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc,
+    skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
+
+  WIRING parts (each gives { el }):
+    Lab.knob(c.x, { colour })   Lab.fader(c.x)   Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1
+    Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
+    Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
+    Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
+    Lab.meter(element, 2) returns hit([left, right])
+    A knob or fader also has ghost(0 to 1), which shows where modulation has moved it.
+
+  SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
+    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs, brightness 0-1, shimmer 0-1, freeze,
+                  type 0 Pedal 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer })
+    lab.echo()    set({ seconds 0.002-3, feedback 0-0.95, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+    lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
+                  direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
+                  Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
+    lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
+    lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
+                  backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
+                  record on starts, off sets the loop, on again overdubs. Gives left, right, state (0 empty, 1 recording,
+                  2 playing, 3 overdubbing), seconds, at[4] (0 to 1), on[4], wave (280 peaks)
+    lab.capacitors()  const caps = s.caps.run(s.lorenz, { fire: [four], reset, mix }); pass s.caps to looper.run.
+                  Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
+
+  In process(), n is always 128. Keep anything that lasts between calls in the object setup() returns.
+  Don't make arrays or objects per sample. Each block's output is reused, so copy it if you need it later.
+-->
+<head>
+<meta charset="UTF-8">
+<title>Bad Channel</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@848b6790f9949abe9f41f98a7b7dbbf854033b8c/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1240px;">
+  <div class="panel-header">
+    <div class="subbrand">Rumination Lab</div>
+    <div class="nameplate">Bad Channel</div>
+    <div><div id="meter" style="width:110px;"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 205px; flex: 1;"><canvas id="scope" width="2360" height="400"></canvas></div>
+  </div>
+
+  <div class="panel-row" style="align-items: stretch; gap: 12px;">
+    <div class="well" style="flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center;">
+      <div class="section-label"><span>Preamp</span></div>
+      <div class="controls big" id="preampSwitch"></div>
+    </div>
+    <div class="plate" id="plate4T" style="flex: 1 1 0; min-width: 0;">
+      <div class="section-label"><span>4-Track</span><span id="ftRoute"></span></div>
+      <div class="controls" id="ftKnobs1"></div>
+      <div class="controls" id="ftKnobs2" style="margin-top: 8px;"></div>
+      <div class="controls" id="ftButtons" style="margin-top: 10px; gap: 8px;"></div>
+    </div>
+    <div class="plate" id="plate8B" style="flex: 1.35 1 0; min-width: 0;">
+      <div class="section-label"><span>8-Bus</span><span id="ebRoute"></span></div>
+      <div class="controls" id="ebKnobs1"></div>
+      <div class="controls" id="ebKnobs2" style="margin-top: 8px;"></div>
+      <div class="controls" id="ebButtons" style="margin-top: 10px; gap: 8px;"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="plateDegrade" style="flex: 1; min-width: 0;">
+      <div class="section-label"><span>Degrade</span></div>
+      <div class="panel-row" style="align-items: center; gap: 14px; flex-wrap: nowrap;">
+        <div class="controls" id="degradeButtons" style="display: flex; flex-direction: column; gap: 9px; flex: 0 0 162px; flex-wrap: nowrap; justify-content: space-between; align-items: stretch;">
+          <div id="degradeSwitch"></div>
+          <div class="section-label"><span>Noise Reduction</span></div>
+          <div id="noiseRedSwitch"></div>
+          <div class="section-label"><span>Tape Speed</span></div>
+          <div id="speedSwitch"></div>
+          <div class="section-label"><span>Blow a Cap</span></div>
+          <div id="bangSwitch"></div>
+        </div>
+        <div class="controls faders" id="degradeFaders" style="flex: 1; flex-wrap: nowrap; gap: 4px; justify-content: space-between;"></div>
+        <div class="well" id="capWell" style="flex: 0 0 auto;">
+          <div class="section-label"><span>Caps</span></div>
+          <div class="controls" id="capRow" style="display: grid; grid-template-columns: auto auto;"></div>
+        </div>
+        <div style="flex: 0 0 84px; display: flex; flex-direction: column; justify-content: space-between; height: 250px;">
+          <div class="controls faders" id="mixFader" style="height: 158px;"></div>
+          <div class="controls" id="outputKnob"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls([
+  { id: "ft_trim",      name: "Trim",     min: 0,     max: 40,    def: 14,   unit: "dB",  cc: 21 },
+  { id: "ft_low",       name: "Low",      min: -10,   max: 10,    def: 0,    unit: "dB",  cc: 22 },
+  { id: "ft_mid",       name: "Mid",      min: -12,   max: 12,    def: 0,    unit: "dB",  cc: 23 },
+  { id: "ft_mid_freq",  name: "Mid Freq", min: 250,   max: 5000,  def: 1000, unit: "Hz",  cc: 24, skew: 0.3 },
+  { id: "ft_high",      name: "High",     min: -10,   max: 10,    def: 0,    unit: "dB",  cc: 25 },
+  { id: "ft_level",     name: "Level",    min: -40,   max: 12,    def: 0,    unit: "dB",  cc: 26 },
+
+  { id: "eb_trim",        name: "Trim",    min: 0,     max: 40,    def: 14,   unit: "dB",  cc: 41 },
+  { id: "eb_low",         name: "Low",     min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 42 },
+  { id: "eb_lomid",       name: "Lo Mid",  min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 43 },
+  { id: "eb_lomid_freq",  name: "Lo Freq", min: 45,    max: 3000,  def: 300,  unit: "Hz",  cc: 44, skew: 0.33 },
+  { id: "eb_himid",       name: "Hi Mid",  min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 45 },
+  { id: "eb_himid_freq",  name: "Hi Freq", min: 500,   max: 18000, def: 3000, unit: "Hz",  cc: 46, skew: 0.33 },
+  { id: "eb_himid_width", name: "Width",   min: 0.083, max: 3,     def: 2,    unit: "oct", cc: 47, skew: 0.5 },
+  { id: "eb_high",        name: "High",    min: -15,   max: 15,    def: 0,    unit: "dB",  cc: 48 },
+
+  { id: "tape_drive",   name: "Drive",    min: 0, max: 1, def: 0.35, unit: "%", cc: 51 },
+  { id: "tape_wear",    name: "Wear",     min: 0, max: 1, def: 0.3,  unit: "%", cc: 52 },
+  { id: "tape_drift",   name: "Drift",    min: 0, max: 1, def: 0.35, unit: "%", cc: 53 },
+  { id: "tape_dropout", name: "Dropouts", min: 0, max: 1, def: 0.25, unit: "%", cc: 54 },
+  { id: "tape_hiss",    name: "Hiss",     min: 0, max: 1, def: 0.25, unit: "%", cc: 55 },
+  { id: "cap_leak",     name: "Leak",     min: 0, max: 1, def: 0.3,  unit: "%", cc: 56 },
+  { id: "cap_bangs",    name: "Bangs",    min: 0, max: 1, def: 0.25, unit: "%", cc: 57 },
+  { id: "damage",       name: "Damage",   min: 0, max: 1, def: 0.5,  unit: "%", cc: 58 },
+  { id: "mix",          name: "Degrade Mix",      min: 0, max: 1, def: 1,    unit: "%", cc: 59 },
+
+  { id: "output",       name: "Output",   min: -24, max: 12, def: 0, unit: "dB", cc: 27 },
+
+  { id: "preamp",     name: "Preamp",    labels: ["4-Track", "8-Bus", "4 > 8"], def: 0, cc: 81 },
+  { id: "eb_lowcut",  name: "Low Cut",   kind: "toggle", def: 0, cc: 82 },
+  { id: "eb_eq_in",   name: "EQ In",     kind: "toggle", def: 1, cc: 83 },
+  { id: "degrade",    name: "Degrade",   kind: "toggle", def: 0, cc: 84 },
+  { id: "noise_red",  name: "Noise Red", labels: ["Off", "On", "Broken"], def: 0, cc: 85 },
+  { id: "tape_speed", name: "Speed",     labels: ["Slow", "Fast"], def: 1, cc: 86 },
+  { id: "bang",       name: "Bang",      kind: "trigger", cc: 87 },
+
+  { id: "ft_flavor",  name: "Flavour",   labels: ["Neutral", "Warm", "Scoop", "Fizz"], def: 0, cc: 101 },
+  { id: "ft_reset",   name: "Reset",     kind: "trigger", cc: 102 },
+  { id: "eb_flavor",  name: "Flavour",   labels: ["Neutral", "Punch", "Scoop", "Crisp"], def: 0, cc: 103 },
+  { id: "eb_reset",   name: "Reset",     kind: "trigger", cc: 104 }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+const put = (id, part) => { document.getElementById(id).appendChild(part.el); return part; };
+
+put("preampSwitch", Lab.choice(c.preamp));
+
+put("ftKnobs1", Lab.knob(c.ft_trim, { colour: "var(--amber)" }));
+put("ftKnobs1", Lab.knob(c.ft_low, { colour: "var(--amber)" }));
+put("ftKnobs1", Lab.knob(c.ft_mid, { colour: "var(--amber)" }));
+put("ftKnobs2", Lab.knob(c.ft_mid_freq, { colour: "var(--amber)" }));
+put("ftKnobs2", Lab.knob(c.ft_high, { colour: "var(--amber)" }));
+put("ftKnobs2", Lab.knob(c.ft_level, { colour: "var(--amber)" }));
+const ftFlavour = put("ftButtons", Lab.choice(c.ft_flavor));
+put("ftButtons", Lab.button(c.ft_reset));
+
+put("ebKnobs1", Lab.knob(c.eb_trim, { colour: "var(--cyan)" }));
+put("ebKnobs1", Lab.knob(c.eb_low, { colour: "var(--cyan)" }));
+put("ebKnobs1", Lab.knob(c.eb_lomid, { colour: "var(--cyan)" }));
+put("ebKnobs1", Lab.knob(c.eb_lomid_freq, { colour: "var(--cyan)" }));
+put("ebKnobs2", Lab.knob(c.eb_himid, { colour: "var(--cyan)" }));
+put("ebKnobs2", Lab.knob(c.eb_himid_freq, { colour: "var(--cyan)" }));
+put("ebKnobs2", Lab.knob(c.eb_himid_width, { colour: "var(--cyan)" }));
+put("ebKnobs2", Lab.knob(c.eb_high, { colour: "var(--cyan)" }));
+put("ebButtons", Lab.button(c.eb_lowcut));
+put("ebButtons", Lab.button(c.eb_eq_in));
+const ebFlavour = put("ebButtons", Lab.choice(c.eb_flavor));
+put("ebButtons", Lab.button(c.eb_reset));
+
+const degradeButton = put("degradeSwitch", Lab.button(c.degrade));
+put("noiseRedSwitch", Lab.choice(c.noise_red));
+put("speedSwitch", Lab.choice(c.tape_speed));
+put("bangSwitch", Lab.button(c.bang));
+
+put("degradeFaders", Lab.fader(c.tape_drive));
+put("degradeFaders", Lab.fader(c.tape_wear));
+put("degradeFaders", Lab.fader(c.tape_drift));
+put("degradeFaders", Lab.fader(c.tape_dropout));
+put("degradeFaders", Lab.fader(c.tape_hiss));
+put("degradeFaders", Lab.fader(c.cap_leak));
+put("degradeFaders", Lab.fader(c.cap_bangs));
+put("degradeFaders", Lab.fader(c.damage));
+
+const caps = [
+  put("capRow", Lab.capacitor({ name: "C1", colour: "var(--coral)" })),
+  put("capRow", Lab.capacitor({ name: "C2", colour: "var(--coral)" })),
+  put("capRow", Lab.capacitor({ name: "C3", colour: "var(--coral)" })),
+  put("capRow", Lab.capacitor({ name: "C4", colour: "var(--coral)" }))
+];
+
+// The bangs have one control, Bang. The valves only show the charge, so their own buttons are hidden.
+for (const cap of caps) cap.button.style.display = "none";
+
+put("mixFader", Lab.fader(c.mix));
+put("outputKnob", Lab.knob(c.output));
+
+const FT_PRESETS = [
+  { ft_trim: 14, ft_low: 0,    ft_mid: 0,    ft_mid_freq: 1000, ft_high: 0,    ft_level: 0 },  // Neutral
+  { ft_trim: 22, ft_low: 6.5,  ft_mid: 2.5,  ft_mid_freq: 420,  ft_high: -3.5, ft_level: -2 }, // Warm
+  { ft_trim: 26, ft_low: 5.5,  ft_mid: -9.0, ft_mid_freq: 850,  ft_high: 4.5,  ft_level: 2 },  // Scoop
+  { ft_trim: 32, ft_low: -4.0, ft_mid: 7.5,  ft_mid_freq: 2600, ft_high: 8.0,  ft_level: 4 }   // Fizz
+];
+
+const EB_PRESETS = [
+  { eb_trim: 14, eb_low: 0,    eb_lomid: 0,     eb_lomid_freq: 300,  eb_himid: 0,    eb_himid_freq: 3000, eb_himid_width: 2.0, eb_high: 0,    eb_lowcut: 0, eb_eq_in: 1 }, // Neutral
+  { eb_trim: 30, eb_low: 7.5,  eb_lomid: -3.0,  eb_lomid_freq: 260,  eb_himid: 4.0,  eb_himid_freq: 2400, eb_himid_width: 1.2, eb_high: 2.5,  eb_lowcut: 1, eb_eq_in: 1 }, // Punch
+  { eb_trim: 35, eb_low: 8.5,  eb_lomid: -10.0, eb_lomid_freq: 550,  eb_himid: -4.5, eb_himid_freq: 1800, eb_himid_width: 1.5, eb_high: 7.0,  eb_lowcut: 0, eb_eq_in: 1 }, // Scoop
+  { eb_trim: 40, eb_low: -4.5, eb_lomid: 3.5,   eb_lomid_freq: 1100, eb_himid: 9.5,  eb_himid_freq: 4800, eb_himid_width: 0.9, eb_high: 10.5, eb_lowcut: 1, eb_eq_in: 1 }  // Crisp
+];
+
+function applyPreset(preset) {
+  for (const id in preset) c[id].setScaledValue(preset[id]);
+}
+
+// A flavour sets its preamp's knobs when it changes, by mouse or MIDI, whether or not sound is running.
+// Clicking the one that is already lit puts its knobs back. Reset goes to Neutral.
+function flavours(choice, flavour, reset, presets) {
+  const apply = () => applyPreset(presets[flavour.getScaledValue()]);
+  flavour.valueChangedEvent.addListener(apply);
+  choice.el.addEventListener("click", e => { if (e.target.closest("button")) apply(); });
+  reset.valueChangedEvent.addListener(() => {
+    if (!reset.isOn()) return;
+    flavour.setScaledValue(0);
+    apply();
+  });
+}
+flavours(ftFlavour, c.ft_flavor, c.ft_reset, FT_PRESETS);
+flavours(ebFlavour, c.eb_flavor, c.eb_reset, EB_PRESETS);
+
+const scopeCanvas = document.getElementById("scope");
+const scopeCtx = scopeCanvas.getContext("2d");
+const SCOPE_W = 1180, SCOPE_H = 200;   // drawn at twice this, so it stays sharp
+scopeCtx.setTransform(scopeCanvas.width / SCOPE_W, 0, 0, scopeCanvas.height / SCOPE_H, 0, 0);
+const hitMeter = Lab.meter(document.getElementById("meter"), 2);
+
+Lab.fit(document.getElementById("panel"), 40, 100);
+
+const plate4T = document.getElementById("plate4T");
+const plate8B = document.getElementById("plate8B");
+
+// Each plate says what its preamp is doing. One that is not in use is dimmed, but its knobs still work.
+const dimUnused = () => {
+  const pre = c.preamp.getScaledValue();
+  plate4T.style.opacity = pre === 1 ? "0.42" : "1";
+  plate8B.style.opacity = pre === 0 ? "0.42" : "1";
+  document.getElementById("ftRoute").textContent = ["In use", "Not in use", "1st: feeds the 8-Bus"][pre];
+  document.getElementById("ebRoute").textContent = ["Not in use", "In use", "2nd: fed by the 4-Track"][pre];
+};
+// The same for everything Degrade switches on and off.
+const dimDegrade = () => {
+  const on = c.degrade.isOn();
+  degradeButton.text(on ? "Degrade is On" : "Degrade is Off");
+  for (const id of ["noiseRedSwitch", "speedSwitch", "bangSwitch", "degradeFaders", "capWell", "mixFader"]) {
+    document.getElementById(id).style.opacity = on ? "1" : "0.42";
+  }
+};
+c.degrade.valueChangedEvent.addListener(dimDegrade);
+dimDegrade();
+c.preamp.valueChangedEvent.addListener(dimUnused);
+dimUnused();
+
+const FREQ_MARKS = [
+  { hz: 50, label: "50" },
+  { hz: 100, label: "100" },
+  { hz: 300, label: "300" },
+  { hz: 1000, label: "1k" },
+  { hz: 3000, label: "3k" },
+  { hz: 10000, label: "10k" }
+];
+const LOG_MIN = Math.log(20);
+const LOG_SPAN = Math.log(20000) - LOG_MIN;
+
+function drawDisplay(sc) {
+  const w = SCOPE_W;
+  const h = SCOPE_H;
+  scopeCtx.fillStyle = "#080808";
+  scopeCtx.fillRect(0, 0, w, h);
+
+  // Bang flash across screen
+  if (sc.bang > 0.02) {
+    scopeCtx.fillStyle = "rgba(251, 113, 133, " + Math.min(0.35, sc.bang * 0.35).toFixed(2) + ")";
+    scopeCtx.fillRect(0, 0, w, h);
+  }
+
+  const dbToY = (db) => {
+    const norm = Math.max(0, Math.min(1, (db + 24) / 48));
+    return h - 22 - norm * (h - 54);
+  };
+
+  // Horizontal dB grid (+12, 0, -12 dB)
+  scopeCtx.lineWidth = 1;
+  const dbGrid = [12, 0, -12];
+  for (let i = 0; i < dbGrid.length; i++) {
+    const y = dbToY(dbGrid[i]);
+    scopeCtx.strokeStyle = dbGrid[i] === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)";
+    scopeCtx.beginPath();
+    scopeCtx.moveTo(0, y);
+    scopeCtx.lineTo(w, y);
+    scopeCtx.stroke();
+  }
+
+  // Vertical log frequency grid & labels
+  scopeCtx.font = "13px monospace";
+  for (let i = 0; i < FREQ_MARKS.length; i++) {
+    const x = ((Math.log(FREQ_MARKS[i].hz) - LOG_MIN) / LOG_SPAN) * w;
+    scopeCtx.strokeStyle = "rgba(255,255,255,0.06)";
+    scopeCtx.beginPath();
+    scopeCtx.moveTo(x, 30);
+    scopeCtx.lineTo(x, h - 22);
+    scopeCtx.stroke();
+    scopeCtx.fillStyle = "rgba(255,255,255,0.34)";
+    scopeCtx.fillText(FREQ_MARKS[i].label, x + 4, h - 7);
+  }
+
+  // dB edge labels
+  scopeCtx.fillStyle = "rgba(255,255,255,0.32)";
+  scopeCtx.fillText("+12", 8, dbToY(12) - 4);
+  scopeCtx.fillText("0dB", 8, dbToY(0) - 4);
+  scopeCtx.fillText("-12", 8, dbToY(-12) - 4);
+
+  const pre = sc.pre;
+  const use4T = pre === 0 || pre === 2;
+  const use8B = pre === 1 || pre === 2;
+  const series = pre === 2;   // each keeps its own curve, and a dashed line shows the two added up
+  const bins = sc.c4t ? sc.c4t.length : 0;
+
+  if (bins > 1) {
+    const step = w / (bins - 1);
+
+    // Degrade wear/leak envelope shading
+    if (sc.degOn && sc.cDeg) {
+      scopeCtx.fillStyle = "rgba(251, 113, 133, 0.08)";
+      scopeCtx.beginPath();
+      scopeCtx.moveTo(0, h - 22);
+      for (let i = 0; i < bins; i++) {
+        scopeCtx.lineTo(i * step, dbToY(sc.cDeg[i]));
+      }
+      scopeCtx.lineTo(w, h - 22);
+      scopeCtx.closePath();
+      scopeCtx.fill();
+
+      scopeCtx.strokeStyle = "rgba(251, 113, 133, 0.6)";
+      scopeCtx.lineWidth = 1.5;
+      scopeCtx.setLineDash([5, 4]);
+      scopeCtx.beginPath();
+      for (let i = 0; i < bins; i++) {
+        const x = i * step;
+        const y = dbToY(sc.cDeg[i]);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+      scopeCtx.setLineDash([]);
+    }
+
+    // 4-Track EQ curve (amber)
+    if (sc.c4t) {
+      const a4 = use4T ? 0.92 : 0.22;
+      if (use4T) {
+        scopeCtx.fillStyle = "rgba(245, 185, 65, " + (0.07 + sc.sat4T * 0.14).toFixed(2) + ")";
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, dbToY(0));
+        for (let i = 0; i < bins; i++) scopeCtx.lineTo(i * step, dbToY(sc.c4t[i]));
+        scopeCtx.lineTo(w, dbToY(0));
+        scopeCtx.closePath();
+        scopeCtx.fill();
+      }
+      scopeCtx.strokeStyle = "rgba(245, 185, 65, " + a4 + ")";
+      scopeCtx.lineWidth = use4T ? 2.4 : 1.3;
+      scopeCtx.beginPath();
+      for (let i = 0; i < bins; i++) {
+        const x = i * step;
+        const y = dbToY(sc.c4t[i]);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+    }
+
+    // 8-Bus EQ curve (cyan)
+    if (sc.c8b) {
+      const a8 = use8B ? 0.92 : 0.22;
+      if (use8B) {
+        scopeCtx.fillStyle = "rgba(100, 210, 225, " + (0.07 + sc.sat8B * 0.14).toFixed(2) + ")";
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, dbToY(0));
+        for (let i = 0; i < bins; i++) scopeCtx.lineTo(i * step, dbToY(sc.c8b[i]));
+        scopeCtx.lineTo(w, dbToY(0));
+        scopeCtx.closePath();
+        scopeCtx.fill();
+      }
+      scopeCtx.strokeStyle = "rgba(100, 210, 225, " + a8 + ")";
+      scopeCtx.lineWidth = use8B ? 2.4 : 1.3;
+      scopeCtx.beginPath();
+      for (let i = 0; i < bins; i++) {
+        const x = i * step;
+        const y = dbToY(sc.c8b[i]);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+    }
+
+    // The two in series: what actually reaches the output
+    if (series && sc.c4t && sc.c8b) {
+      scopeCtx.strokeStyle = "rgba(245, 240, 225, 0.7)";
+      scopeCtx.lineWidth = 1.4;
+      scopeCtx.setLineDash([7, 5]);
+      scopeCtx.beginPath();
+      for (let i = 0; i < bins; i++) {
+        const x = i * step;
+        const y = dbToY(sc.c4t[i] + sc.c8b[i]);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+      scopeCtx.setLineDash([]);
+      const at = Math.round(bins * 0.7);
+      scopeCtx.fillStyle = "rgba(245, 240, 225, 0.8)";
+      scopeCtx.fillText("TOTAL", at * step, Math.max(44, dbToY(sc.c4t[at] + sc.c8b[at]) - 8));
+    }
+  }
+
+  // The last few seconds of output, oldest on the left: each column is the real lowest and highest
+  // sample in 1/60 s. Dropouts darken the moment they happened.
+  const midY = dbToY(0);
+  const cols = sc.viewMin.length;
+  const colW = w / cols;
+  scopeCtx.lineWidth = colW * 0.7;
+  for (let i = 0; i < cols; i++) {
+    const k = (sc.viewPos + i) % cols;
+    const x = (i + 0.5) * colW;
+    const alpha = 0.5 * Math.max(0.15, Math.min(1, sc.viewDrop[k]));
+    scopeCtx.strokeStyle = "rgba(235, 240, 245, " + alpha.toFixed(2) + ")";
+    scopeCtx.beginPath();
+    scopeCtx.moveTo(x, midY - sc.viewMax[k] * h * 0.34 - 0.5);
+    scopeCtx.lineTo(x, midY - sc.viewMin[k] * h * 0.34 + 0.5);
+    scopeCtx.stroke();
+  }
+
+  // Tape speed line through the waveform, over the same few seconds
+  scopeCtx.beginPath();
+  for (let i = 0; i < cols; i++) {
+    const x = (i + 0.5) * colW;
+    const y = midY - sc.viewDrift[(sc.viewPos + i) % cols] * (h * 0.28);
+    if (i === 0) scopeCtx.moveTo(x, y);
+    else scopeCtx.lineTo(x, y);
+  }
+  scopeCtx.strokeStyle = sc.degOn ? "rgba(251, 113, 133, 0.9)" : "rgba(251, 113, 133, 0.25)";
+  scopeCtx.lineWidth = 1.5;
+  scopeCtx.stroke();
+
+  // Top HUD readouts (Spectral Five style)
+  scopeCtx.font = "14px monospace";
+  const sat4Pct = Math.round(sc.sat4T * 100);
+  const sat8Pct = Math.round(sc.sat8B * 100);
+
+  scopeCtx.fillStyle = use4T ? "rgba(245, 185, 65, 0.95)" : "rgba(245, 185, 65, 0.35)";
+  scopeCtx.fillText("4-TRACK  TRM +" + Math.round(sc.ftTrim) + "dB  CLIP " + sat4Pct + "%", 12, 22);
+
+  scopeCtx.fillStyle = use8B ? "rgba(100, 210, 225, 0.95)" : "rgba(100, 210, 225, 0.35)";
+  scopeCtx.fillText("8-BUS  TRM +" + Math.round(sc.ebTrim) + "dB  " + (sc.ebLC ? "LC75 " : "") + (sc.ebEq ? "EQ " : "BYP ") + "CLIP " + sat8Pct + "%", 385, 22);
+
+  if (series) {
+    scopeCtx.fillStyle = "rgba(245, 240, 225, 0.95)";
+    scopeCtx.fillText(">>>", 312, 22);
+  }
+
+  const nrLabel = sc.nr === 1 ? "ON" : (sc.nr === 2 ? "BRK" : "OFF");
+  scopeCtx.fillStyle = sc.degOn ? "rgba(251, 113, 133, 0.95)" : "rgba(251, 113, 133, 0.4)";
+  scopeCtx.fillText("DEGRADE " + (sc.degOn ? "ON" : "OFF") + "  DMG " + Math.round(sc.dmg * 100) + "%  " + (sc.slow ? "SLOW" : "FAST") + "  NR " + nrLabel, w - 355, 22);
+}
+
+Lab.sketch(c, (shown, peak) => {
+  if (peak && peak.out) hitMeter(peak.out);
+
+  if (shown.caps) {
+    for (let i = 0; i < 4; i++) {
+      caps[i].show(shown.caps.charge[i] || 0, shown.caps.burst[i] || 0);
+    }
+  }
+
+  if (shown.scope) drawDisplay(shown.scope);
+});
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function makeBiquad() {
+  return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 };
+}
+function resetBiquad(q) { q.x1 = q.x2 = q.y1 = q.y2 = 0; }
+function stepBiquad(q, x) {
+  const y = q.b0 * x + q.b1 * q.x1 + q.b2 * q.x2 - q.a1 * q.y1 - q.a2 * q.y2;
+  if (!Number.isFinite(y)) { resetBiquad(q); return 0; }
+  q.x2 = q.x1; q.x1 = x;
+  q.y2 = q.y1; q.y1 = y;
+  return y;
+}
+function biquadMagSq(q, cw, sw, c2w, s2w) {
+  const nr = q.b0 + q.b1 * cw + q.b2 * c2w;
+  const ni = -q.b1 * sw - q.b2 * s2w;
+  const dr = 1 + q.a1 * cw + q.a2 * c2w;
+  const di = -q.a1 * sw - q.a2 * s2w;
+  const den = dr * dr + di * di;
+  return den > 1e-12 ? (nr * nr + ni * ni) / den : 1;
+}
+function setLPF(q, sr, fc, Q) {
+  const f = Math.max(20, Math.min(sr * 0.45, fc));
+  const w = 2 * Math.PI * f / sr;
+  const cs = Math.cos(w), sn = Math.sin(w);
+  const al = sn / (2 * Q);
+  const a0 = 1 + al;
+  q.b0 = ((1 - cs) * 0.5) / a0;
+  q.b1 = (1 - cs) / a0;
+  q.b2 = q.b0;
+  q.a1 = (-2 * cs) / a0;
+  q.a2 = (1 - al) / a0;
+}
+function setHPF(q, sr, fc, Q) {
+  const f = Math.max(20, Math.min(sr * 0.45, fc));
+  const w = 2 * Math.PI * f / sr;
+  const cs = Math.cos(w), sn = Math.sin(w);
+  const al = sn / (2 * Q);
+  const a0 = 1 + al;
+  q.b0 = ((1 + cs) * 0.5) / a0;
+  q.b1 = -(1 + cs) / a0;
+  q.b2 = q.b0;
+  q.a1 = (-2 * cs) / a0;
+  q.a2 = (1 - al) / a0;
+}
+// One pole, 6 dB per octave, written as a biquad.
+function setHP1(q, sr, fc) {
+  const k = Math.tan(Math.PI * fc / sr);
+  q.b0 = 1 / (1 + k);
+  q.b1 = -q.b0;
+  q.b2 = 0;
+  q.a1 = (k - 1) / (k + 1);
+  q.a2 = 0;
+}
+function setLowShelf(q, sr, fc, db) {
+  const A = Math.pow(10, db / 40);
+  const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+  const cs = Math.cos(w), sn = Math.sin(w);
+  const sq = 2 * Math.sqrt(A) * (sn * 0.7071);
+  const a0 = (A + 1) + (A - 1) * cs + sq;
+  q.b0 = (A * ((A + 1) - (A - 1) * cs + sq)) / a0;
+  q.b1 = (2 * A * ((A - 1) - (A + 1) * cs)) / a0;
+  q.b2 = (A * ((A + 1) - (A - 1) * cs - sq)) / a0;
+  q.a1 = (-2 * ((A - 1) + (A + 1) * cs)) / a0;
+  q.a2 = ((A + 1) + (A - 1) * cs - sq) / a0;
+}
+function setHighShelf(q, sr, fc, db) {
+  const A = Math.pow(10, db / 40);
+  const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+  const cs = Math.cos(w), sn = Math.sin(w);
+  const sq = 2 * Math.sqrt(A) * (sn * 0.7071);
+  const a0 = (A + 1) - (A - 1) * cs + sq;
+  q.b0 = (A * ((A + 1) + (A - 1) * cs + sq)) / a0;
+  q.b1 = (-2 * A * ((A - 1) + (A + 1) * cs)) / a0;
+  q.b2 = (A * ((A + 1) + (A - 1) * cs - sq)) / a0;
+  q.a1 = (2 * ((A - 1) - (A + 1) * cs)) / a0;
+  q.a2 = ((A + 1) - (A - 1) * cs - sq) / a0;
+}
+function setPeak(q, sr, fc, db, Q) {
+  const A = Math.pow(10, db / 40);
+  const w = 2 * Math.PI * Math.max(20, Math.min(sr * 0.45, fc)) / sr;
+  const cs = Math.cos(w), sn = Math.sin(w);
+  const al = sn / (2 * Q);
+  const a0 = 1 + al / A;
+  q.b0 = (1 + al * A) / a0;
+  q.b1 = (-2 * cs) / a0;
+  q.b2 = (1 - al * A) / a0;
+  q.a1 = (-2 * cs) / a0;
+  q.a2 = (1 - al / A) / a0;
+}
+function fastTanh(x) {
+  if (x < -3) return -1;
+  if (x > 3) return 1;
+  const x2 = x * x;
+  return x * (27 + x2) / (27 + 9 * x2);
+}
+// The clipping curves. The lopsided part levels off, so a hard-driven negative half can never fold
+// over and come out positive.
+function ftClip1(u) { return fastTanh(u + 0.14 * u * u / (1 + 0.25 * Math.abs(u))); }
+function ftClip2(u) { return fastTanh(u - 0.06 * u * u / (1 + 0.25 * Math.abs(u))); }
+// The 8-Bus is dead straight up to its knee, then hits the rail hard. Its EQ has a softer rail, higher up:
+// with the EQ flat nothing reaches it, so EQ In changes nothing until something is boosted.
+function rail(u, knee, room) {
+  const a = Math.abs(u);
+  return a < knee ? u : Math.sign(u) * (knee + room * fastTanh((a - knee) / room));
+}
+function ebClip1(u) { return rail(u, 0.7, 0.3); }
+function ebClip2(u) { return rail(u, 0.9, 0.6); }
+
+// Gain staging. Both preamps have the same Trim, and come out equally loud at the same setting: they are
+// matched with the EQ flat, for a sound peaking at NOMINAL. What differs is how soon they clip.
+const NOMINAL = 0.25;                              // -12 dB
+const FT_IN = 0.55;
+const EB_IN = FT_IN * 0.3162;                      // 10 dB more headroom than the 4-Track
+const LINK = 3.2;                                  // 4 > 8: how hot the 4-Track feeds the 8-Bus
+function makeUp(trimDb) { return 1 / (1 + Math.sqrt(Math.max(0, trimDb)) * 0.28); }
+// What the 4-Track puts out for NOMINAL, before its make-up.
+function ftNominal(trimDb) { return ftClip2(ftClip1(FT_IN * dbToLin(trimDb) * NOMINAL) * 1.15) * 0.9; }
+
+// Runs a clipping curve at 4 times the sample rate: a cubic curve through the samples going in, and a
+// 4th order Butterworth low-pass before every 4th one is kept. Adds one sample of delay.
+function makeOver(sr) {
+  const o = { x1: 0, x2: 0, x3: 0, lp1: makeBiquad(), lp2: makeBiquad() };
+  setLPF(o.lp1, sr * 4, sr * 0.42, 0.5412);
+  setLPF(o.lp2, sr * 4, sr * 0.42, 1.3066);
+  return o;
+}
+function over4(o, x, clip) {
+  const p0 = o.x3, p1 = o.x2, p2 = o.x1;
+  const k1 = 0.5 * (p2 - p0);
+  const k2 = p0 - 2.5 * p1 + 2 * p2 - 0.5 * x;
+  const k3 = 0.5 * (x - p0) + 1.5 * (p1 - p2);
+  let y = 0;
+  for (let i = 1; i <= 4; i++) {
+    const t = i * 0.25;
+    y = stepBiquad(o.lp2, stepBiquad(o.lp1, clip(((k3 * t + k2) * t + k1) * t + p1)));
+  }
+  o.x3 = p1; o.x2 = p2; o.x1 = x;
+  return y;
+}
+// Reads a delay line between samples, with the same cubic curve.
+function readDelay(buf, size, pos) {
+  const i = Math.floor(pos), t = pos - i;
+  const p0 = buf[(i - 1 + size) % size], p1 = buf[i % size], p2 = buf[(i + 1) % size], p3 = buf[(i + 2) % size];
+  return (((0.5 * (p3 - p0) + 1.5 * (p1 - p2)) * t + p0 - 2.5 * p1 + 2 * p2 - 0.5 * p3) * t + 0.5 * (p2 - p0)) * t + p1;
+}
+// How far a Degrade fader has gone: half way by 30%, three quarters by 50%. Damage can push it past 1.
+function feel(x) { return x < 1 ? x * (2 - x) : 1 + (x - 1) * 0.5; }
+function dbToLin(db) { return Math.pow(10, db / 20); }
+
+function setup(lab, rate) {
+  const DELAY_MAX = 4096;
+  const CURVE_BINS = 64;
+  const VIEW = 256;
+  const cw = new Float32Array(CURVE_BINS);
+  const sw = new Float32Array(CURVE_BINS);
+  const c2w = new Float32Array(CURVE_BINS);
+  const s2w = new Float32Array(CURVE_BINS);
+  const sr = rate || 48000;
+  for (let i = 0; i < CURVE_BINS; i++) {
+    const f = 20 * Math.pow(1000, i / (CURVE_BINS - 1));
+    const w = 2 * Math.PI * Math.min(sr * 0.48, f) / sr;
+    cw[i] = Math.cos(w);
+    sw[i] = Math.sin(w);
+    c2w[i] = Math.cos(2 * w);
+    s2w[i] = Math.sin(2 * w);
+  }
+  return {
+    lab,
+    rate: sr,
+    lorenzSlow: lab.lorenz(),
+    lorenzFast: lab.lorenz(),
+    lorenzWow: lab.lorenz(),
+    lorenzFlutter: lab.lorenz(),
+    smoothWow: 0,
+    smoothFlutter: 0,
+    stirSlow: 0,
+    stirFast: 0,
+    rng: 0x12345678,
+    delayL: new Float32Array(DELAY_MAX),
+    delayR: new Float32Array(DELAY_MAX),
+    dryDelayL: new Float32Array(DELAY_MAX),
+    dryDelayR: new Float32Array(DELAY_MAX),
+    delayMax: DELAY_MAX,
+    delayW: 0,
+    ftHP: [makeBiquad(), makeBiquad()],
+    ftLP: [makeBiquad(), makeBiquad()],
+    ftLow: [makeBiquad(), makeBiquad()],
+    ftMid: [makeBiquad(), makeBiquad()],
+    ftHigh: [makeBiquad(), makeBiquad()],
+    ftOver1: [makeOver(sr), makeOver(sr)],
+    ftOver2: [makeOver(sr), makeOver(sr)],
+    ebLC1: [makeBiquad(), makeBiquad()],
+    ebLC2: [makeBiquad(), makeBiquad()],
+    ebLow: [makeBiquad(), makeBiquad()],
+    ebLM: [makeBiquad(), makeBiquad()],
+    ebHM: [makeBiquad(), makeBiquad()],
+    ebHigh: [makeBiquad(), makeBiquad()],
+    ebOver1: [makeOver(sr), makeOver(sr)],
+    ebOver2: [makeOver(sr), makeOver(sr)],
+    tapePre: [makeBiquad(), makeBiquad()],
+    tapePost: [makeBiquad(), makeBiquad()],
+    wearLP: [makeBiquad(), makeBiquad()],
+    wearLP2: [makeBiquad(), makeBiquad()],
+    wearHP: [makeBiquad(), makeBiquad()],
+    leakHP: [makeBiquad(), makeBiquad()],
+    hissHP: [makeBiquad(), makeBiquad()],
+    hissLP: [makeBiquad(), makeBiquad()],
+    fryLP: [makeBiquad(), makeBiquad()],
+    dropLP: [makeBiquad(), makeBiquad()],
+    capCharge: new Float32Array(4),
+    capBurst: new Float32Array(4),
+    capRate: new Float32Array([0.14, 0.21, 0.09, 0.28]),
+    bangEnv: 0,
+    bangAmp: 0,
+    bangPhase: 0,
+    bangFreq: 65,
+    bangDecay: 0.9994,
+    bangFlash: 0,
+    chokeEnv: 1,
+    choke: 1,
+    scrape: 0,
+    degMix: 0,
+    outG: 1,
+    prevBang: 0,
+    dropTargetL: 1,
+    dropTargetR: 1,
+    dropEnvL: 1,
+    dropEnvR: 1,
+    dropTimer: 0,
+    snagEnv: 0,
+    smoothSlowX: 0,
+    smoothSlowY: 0,
+    smoothFastX: 0,
+    smoothFastY: 0,
+    smoothPre: new Float32Array([1, 0, 0]),
+    envComp: 0,
+    envHiss: 0,
+    sat4T: 0,
+    sat8B: 0,
+    showCharge: new Float32Array(4),
+    showBurst: new Float32Array(4),
+    viewMin: new Float32Array(VIEW),
+    viewMax: new Float32Array(VIEW),
+    viewDrift: new Float32Array(VIEW),
+    viewDrop: new Float32Array(VIEW).fill(1),
+    viewPos: 0,
+    viewCount: 0,
+    viewLen: Math.round(sr / 60),
+    colMin: 1,
+    colMax: -1,
+    colDrop: 1,
+    curveBins: CURVE_BINS,
+    cw,
+    sw,
+    c2w,
+    s2w,
+    curve4T: new Float32Array(CURVE_BINS),
+    curve8B: new Float32Array(CURVE_BINS),
+    curveDeg: new Float32Array(CURVE_BINS)
+  };
+}
+
+function nextRand(s) {
+  s.rng = (s.rng * 1664525 + 1013904223) >>> 0;
+  return (s.rng / 2147483648) - 1;
+}
+
+// Capacitor k goes off.
+function fireCap(s, k, manual) {
+  const r = Math.abs(nextRand(s));
+  const sz = manual ? (0.65 + 0.35 * r) : Math.min(1, Math.pow(r, 2.2) * 0.95 + 0.15);
+  s.capCharge[k] = 0;
+  s.capBurst[k] = 1;
+  if (s.bangAmp < 0.001) s.bangPhase = 0;
+  s.bangEnv = Math.max(s.bangEnv, sz);
+  s.bangFreq = 42 + Math.abs(nextRand(s)) * 78;
+  s.bangDecay = Math.exp(-6.9 / (s.rate * (0.1 + 0.3 * sz)));   // gone in 100 to 400 ms, big ones last longest
+  s.bangFlash = Math.max(s.bangFlash, sz);
+  s.chokeEnv = Math.min(s.chokeEnv, 1 - Math.min(0.95, 0.35 + sz * 0.6));
+  s.stirFast = Math.min(1, s.stirFast + 0.65);
+  s.stirSlow = Math.min(1, s.stirSlow + 0.35);
+}
+
+function process(s, c, input, output, n) {
+  const sr = s.rate;
+  const lSlow = s.lorenzSlow.run(0.18, s.stirSlow);
+  const lFast = s.lorenzFast.run(0.85, s.stirFast);
+  const wowX = s.lorenzWow.run(0.9, s.stirSlow).q[0];
+  const flutterX = s.lorenzFlutter.run(4, s.stirFast).q[0];
+  s.stirSlow *= 0.92;
+  s.stirFast *= 0.88;
+
+  const lsx = lSlow.q[0];
+  const lsy = lSlow.q[1];
+  const lfx = lFast.q[0];
+  const lfy = lFast.q[1];
+
+  for (let ch = 0; ch < 2; ch++) {
+    setHPF(s.ftHP[ch], sr, 42, 0.707);
+    setLPF(s.ftLP[ch], sr, 14000, 0.707);
+    setLowShelf(s.ftLow[ch], sr, 100, c.ft_low);
+    setPeak(s.ftMid[ch], sr, c.ft_mid_freq, c.ft_mid, 0.85);
+    setHighShelf(s.ftHigh[ch], sr, 10000, c.ft_high);
+
+    setHP1(s.ebLC1[ch], sr, 75);
+    setHPF(s.ebLC2[ch], sr, 75, 1.0);
+    setLowShelf(s.ebLow[ch], sr, 80, c.eb_low);
+    setPeak(s.ebLM[ch], sr, c.eb_lomid_freq, c.eb_lomid, 0.67);
+    const qHM = 1 / (2 * Math.sinh(0.34657 * c.eb_himid_width));   // octaves to Q
+    setPeak(s.ebHM[ch], sr, c.eb_himid_freq, c.eb_himid, qHM);
+    setHighShelf(s.ebHigh[ch], sr, 12000, c.eb_high);
+
+    setLPF(s.fryLP[ch], sr, 950, 0.9);
+    setLPF(s.dropLP[ch], sr, 1800, 0.7);
+  }
+
+  const ftTrimG = dbToLin(c.ft_trim);
+  const ftLvlG = dbToLin(c.ft_level);
+  const ftMakeUp = makeUp(c.ft_trim);
+  const linkG = LINK / ftMakeUp;   // takes the make-up off again, so the 8-Bus gets the full push
+
+  const ebTrimG = dbToLin(c.eb_trim);
+  // The 8-Bus on its own is as loud as the 4-Track would be at this Trim. In series the two are as loud
+  // as the 4-Track alone, however hard the 8-Bus is hit. 4-Track Level is left out, so it still works.
+  const ebOut = ftNominal(c.eb_trim) * makeUp(c.eb_trim) / ebClip1(EB_IN * ebTrimG * NOMINAL);
+  const linked = ftNominal(c.ft_trim);
+  const seriesOut = linked * ftMakeUp / ebClip1(EB_IN * ebTrimG * LINK * linked);
+
+  const pre = Math.round(c.preamp);
+  const degOn = c.degrade >= 0.5;
+  const dmg = c.damage;
+  const dmgScale = dmg < 0.5 ? dmg * 2 : 1 + (dmg - 0.5) * 2.8;
+  const isSlow = c.tape_speed < 0.5;
+  const nrMode = Math.round(c.noise_red);
+
+  const driveAmt = Math.min(2.8, c.tape_drive * dmgScale);
+  const wearAmt = Math.min(1.6, c.tape_wear * dmgScale);
+  const driftAmt = Math.min(1.8, c.tape_drift * dmgScale);
+  const dropAmt = Math.min(1.5, c.tape_dropout * dmgScale);
+  const hissAmt = Math.min(1.8, c.tape_hiss * dmgScale);
+  const leakAmt = Math.min(1.5, c.cap_leak * dmgScale);
+  const bangAmt = Math.min(1.6, c.cap_bangs * dmgScale);
+
+  const drive = feel(driveAmt);
+  const wear = feel(wearAmt);
+  const drift = feel(driftAmt);
+  const drop = feel(dropAmt);
+  const hiss = feel(hissAmt);
+  const leak = feel(leakAmt);
+
+  // Drive: up to 26 dB into the tape, 30 at Slow, with most of the extra loudness taken back out.
+  // The highs go in hotter and come out cut by the same amount, so they squash first.
+  const tapeG = dbToLin(Math.min(38, drive * (isSlow ? 30 : 26)));
+  const tapeOut = Math.max(0.25, 1 / Math.sqrt(tapeG));
+  const tapeTilt = 8 * Math.min(1, drive);
+
+  const wearTop = isSlow ? 13500 : 18000;
+  const wearFC = Math.max(1600, wearTop * Math.pow(2500 / wearTop, wear));
+  const wearHPF = 24 + wear * 126;
+  for (let ch = 0; ch < 2; ch++) {
+    setHighShelf(s.tapePre[ch], sr, 3000, tapeTilt);
+    setHighShelf(s.tapePost[ch], sr, 3000, -tapeTilt);
+    setLPF(s.wearLP[ch], sr, wearFC, 0.5412);
+    setLPF(s.wearLP2[ch], sr, wearFC, 1.3066);
+    setHPF(s.wearHP[ch], sr, wearHPF, 0.7);
+    setHP1(s.hissHP[ch], sr, 1000);
+    setLPF(s.hissLP[ch], sr, isSlow ? 6500 : 9500, 0.7);
+  }
+  // Hiss: about -42 dB at 30%, -30 dB at the top.
+  const hissG = 0.09 * Math.pow(hiss, 1.9) * (isSlow ? 1.3 : 1) * (nrMode === 1 ? 0.35 : nrMode === 2 ? 1.85 : 1);
+
+  const bangTrig = c.bang >= 0.5 && s.prevBang < 0.5;
+  s.prevBang = c.bang;
+  if (bangTrig && degOn) {
+    nextRand(s);
+    fireCap(s, s.rng >>> 30, true);
+  }
+
+  const centerDelay = Math.round(sr * 0.01);
+  const mixWet = c.mix;
+  const mixDry = 1 - mixWet;
+  const outTo = dbToLin(c.output);
+  const crossRate = 1 / (sr * 0.02);
+  const scrapeK = 1 - Math.exp(-2 * Math.PI * 120 / sr);
+  const softK = 1 - Math.exp(-1 / (sr * 0.002));   // about 2 ms, so a bang and its choke start without a click
+
+  let lastDrift = 0;
+  let lastDrop = 1;
+  let blockSat4T = 0;
+  let blockSat8B = 0;
+
+  for (let i = 0; i < n; i++) {
+    const inL = input.left[i];
+    const inR = input.right[i];
+
+    s.smoothSlowX += (lsx - s.smoothSlowX) * 0.0005;
+    s.smoothSlowY += (lsy - s.smoothSlowY) * 0.0008;
+    s.smoothFastX += (lfx - s.smoothFastX) * 0.003;
+    s.smoothFastY += (lfy - s.smoothFastY) * 0.004;
+    s.smoothWow += (wowX - s.smoothWow) * 0.0015;
+    s.smoothFlutter += (flutterX - s.smoothFlutter) * 0.005;
+
+    for (let m = 0; m < 3; m++) {
+      const tgt = pre === m ? 1 : 0;
+      s.smoothPre[m] += (tgt - s.smoothPre[m]) * crossRate * 4;
+    }
+
+    let ftL = 0;
+    let ftR = 0;
+    if (s.smoothPre[0] > 0.001 || s.smoothPre[2] > 0.001) {
+      const xL = inL * ftTrimG * FT_IN;
+      const xR = inR * ftTrimG * FT_IN;
+      const loud = Math.abs(xL) > Math.abs(xR) ? xL : xR;
+      if (Math.abs(loud) > 0.02) blockSat4T = Math.max(blockSat4T, 1 - Math.abs(ftClip1(loud) / loud));
+      let sL = over4(s.ftOver1[0], xL, ftClip1);
+      let sR = over4(s.ftOver1[1], xR, ftClip1);
+      sL = stepBiquad(s.ftHP[0], stepBiquad(s.ftLP[0], stepBiquad(s.ftHigh[0], stepBiquad(s.ftMid[0], stepBiquad(s.ftLow[0], sL)))));
+      sR = stepBiquad(s.ftHP[1], stepBiquad(s.ftLP[1], stepBiquad(s.ftHigh[1], stepBiquad(s.ftMid[1], stepBiquad(s.ftLow[1], sR)))));
+      ftL = over4(s.ftOver2[0], sL * ftLvlG * 1.15, ftClip2) * ftMakeUp * 0.9;
+      ftR = over4(s.ftOver2[1], sR * ftLvlG * 1.15, ftClip2) * ftMakeUp * 0.9;
+    }
+
+    let ebL = 0;
+    let ebR = 0;
+    if (s.smoothPre[1] > 0.001 || s.smoothPre[2] > 0.001) {
+      const blend = s.smoothPre[2];
+      const baseL = blend > 0.01 ? (inL * (1 - blend) + ftL * linkG * blend) : inL;
+      const baseR = blend > 0.01 ? (inR * (1 - blend) + ftR * linkG * blend) : inR;
+      const lcL = c.eb_lowcut >= 0.5 ? stepBiquad(s.ebLC2[0], stepBiquad(s.ebLC1[0], baseL)) : baseL;
+      const lcR = c.eb_lowcut >= 0.5 ? stepBiquad(s.ebLC2[1], stepBiquad(s.ebLC1[1], baseR)) : baseR;
+      const xL = lcL * ebTrimG * EB_IN;
+      const xR = lcR * ebTrimG * EB_IN;
+      const loud = Math.abs(xL) > Math.abs(xR) ? xL : xR;
+      if (Math.abs(loud) > 0.02) blockSat8B = Math.max(blockSat8B, 1 - Math.abs(ebClip1(loud) / loud));
+      let sL = over4(s.ebOver1[0], xL, ebClip1);
+      let sR = over4(s.ebOver1[1], xR, ebClip1);
+      if (c.eb_eq_in >= 0.5) {
+        sL = stepBiquad(s.ebHigh[0], stepBiquad(s.ebHM[0], stepBiquad(s.ebLM[0], stepBiquad(s.ebLow[0], sL))));
+        sR = stepBiquad(s.ebHigh[1], stepBiquad(s.ebHM[1], stepBiquad(s.ebLM[1], stepBiquad(s.ebLow[1], sR))));
+      }
+      const outG = ebOut + (seriesOut - ebOut) * blend;
+      ebL = over4(s.ebOver2[0], sL, ebClip2) * outG;
+      ebR = over4(s.ebOver2[1], sR, ebClip2) * outG;
+    }
+
+    let wetL = ftL * s.smoothPre[0] + ebL * (s.smoothPre[1] + s.smoothPre[2]);
+    let wetR = ftR * s.smoothPre[0] + ebR * (s.smoothPre[1] + s.smoothPre[2]);
+    const cleanL = wetL;
+    const cleanR = wetR;
+    let dryL = wetL;
+    let dryR = wetR;
+
+    lastDrift = 0;
+    lastDrop = 1;
+
+    // Degrade fades in and out over about 20 ms. Once it is out, the delay is out of the path too.
+    s.degMix += ((degOn ? 1 : 0) - s.degMix) * crossRate * 4;
+    if (!degOn && s.degMix < 0.0005) {
+      s.degMix = 0;
+      s.bangEnv = 0;
+      s.bangAmp = 0;
+      s.chokeEnv = 1;
+      s.choke = 1;
+      s.snagEnv = 0;
+      // Keep the tape loaded, so switching on never plays something old.
+      s.delayL[s.delayW] = s.dryDelayL[s.delayW] = cleanL;
+      s.delayR[s.delayW] = s.dryDelayR[s.delayW] = cleanR;
+      s.delayW = (s.delayW + 1) % s.delayMax;
+    } else {
+      const sigAbs = Math.max(Math.abs(wetL), Math.abs(wetR));
+      s.envHiss += (sigAbs - s.envHiss) * 0.002;
+
+      if (bangAmt > 0.01) {
+        const chaosBoost = Math.max(0, Math.abs(s.smoothFastX) - 0.35);
+        for (let k = 0; k < 4; k++) {
+          s.capCharge[k] += (sigAbs * 0.00018 + chaosBoost * 0.00005) * s.capRate[k] * (0.4 + bangAmt * 1.4);
+          if (s.capCharge[k] > 1) fireCap(s, k, false);
+        }
+      }
+      // The choke is on the signal only. The thump goes on top, or a big bang would silence itself.
+      s.chokeEnv += (1 - s.chokeEnv) * 0.00065;
+      s.choke += (s.chokeEnv - s.choke) * softK;
+      s.bangEnv *= s.bangDecay;
+      s.bangAmp += (s.bangEnv - s.bangAmp) * softK;
+      let thump = 0;
+      if (s.bangAmp > 0.0005) {
+        s.bangPhase += 2 * Math.PI * s.bangFreq / sr;
+        if (s.bangPhase > 2 * Math.PI) s.bangPhase -= 2 * Math.PI;
+        thump = Math.sin(s.bangPhase) * s.bangAmp * 0.6;
+      }
+
+      let biasL = 0;
+      let biasR = 0;
+      if (leakAmt > 0.02) {
+        // The bass drains away and comes back, and the bias pulls the tape's clipping off centre.
+        biasL = s.smoothSlowY * leak * 0.9;
+        biasR = biasL * -0.6;
+        const leakFC = 20 + Math.max(0, s.smoothSlowX + 0.5) * leak * 450;
+        setHPF(s.leakHP[0], sr, leakFC, 0.65);
+        setHPF(s.leakHP[1], sr, leakFC * 1.08, 0.65);
+        wetL = stepBiquad(s.leakHP[0], wetL);
+        wetR = stepBiquad(s.leakHP[1], wetR);
+        const fry = stepBiquad(s.fryLP[0], nextRand(s) * leak * 0.12 * Math.max(0, s.smoothFastX + 0.2));
+        wetL += fry;
+        wetR += fry * 0.85;
+      }
+
+      wetL = stepBiquad(s.tapePost[0], fastTanh(stepBiquad(s.tapePre[0], wetL) * tapeG + biasL)) * tapeOut;
+      wetR = stepBiquad(s.tapePost[1], fastTanh(stepBiquad(s.tapePre[1], wetR) * tapeG + biasR)) * tapeOut;
+      // The choke and the thump come after the drive, so turning Drive up doesn't shrink the bangs.
+      wetL = wetL * s.choke + thump;
+      wetR = wetR * s.choke + thump * 0.92;
+
+      // Always in: it also takes out the DC that Leak's wandering bias leaves behind.
+      wetL = stepBiquad(s.wearHP[0], stepBiquad(s.wearLP2[0], stepBiquad(s.wearLP[0], wetL)));
+      wetR = stepBiquad(s.wearHP[1], stepBiquad(s.wearLP2[1], stepBiquad(s.wearLP[1], wetR)));
+
+      if (driftAmt > 0.65 && Math.abs(s.smoothFastY) > 0.7) s.snagEnv = Math.min(1, s.snagEnv + 0.002);
+      else s.snagEnv *= 0.9992;
+      const wow = s.smoothWow * 0.006 * sr * drift;
+      const flutter = s.smoothFlutter * 0.0006 * sr * drift;
+      s.scrape += (nextRand(s) - s.scrape) * scrapeK;
+      const scrape = s.scrape * 0.00008 * sr * drift;
+      const snag = s.snagEnv * 0.004 * sr * drift;
+      const dOff = Math.max(2, Math.min(s.delayMax - 4, centerDelay + wow + flutter + scrape + snag));
+      lastDrift = Math.max(-1, Math.min(1, (dOff - centerDelay) / (centerDelay * 0.65)));
+
+      s.delayL[s.delayW] = wetL;
+      s.delayR[s.delayW] = wetR;
+      s.dryDelayL[s.delayW] = dryL;
+      s.dryDelayR[s.delayW] = dryR;
+
+      const rPos = (s.delayW - dOff + s.delayMax) % s.delayMax;
+      wetL = readDelay(s.delayL, s.delayMax, rPos);
+      wetR = readDelay(s.delayR, s.delayMax, rPos);
+
+      const dR = (s.delayW - centerDelay + s.delayMax) % s.delayMax;
+      dryL = s.dryDelayL[dR];
+      dryR = s.dryDelayR[dR];
+      s.delayW = (s.delayW + 1) % s.delayMax;
+
+      s.dropTimer--;
+      if (s.dropTimer <= 0) {
+        s.dropTimer = Math.round(sr * (0.04 + Math.abs(nextRand(s)) * 0.16));
+        if (dropAmt > 0.02 && Math.abs(s.smoothFastX) > 0.9 - drop * 0.6) {
+          const depth = Math.min(0.97, (0.35 + 0.6 * Math.abs(nextRand(s))) * (0.6 + 0.4 * drop));
+          const other = depth * (0.4 + 0.6 * Math.abs(nextRand(s)));
+          const leftLeads = nextRand(s) > 0;   // one side goes further than the other
+          s.dropTargetL = 1 - (leftLeads ? depth : other);
+          s.dropTargetR = 1 - (leftLeads ? other : depth);
+        } else {
+          s.dropTargetL = 1;
+          s.dropTargetR = 1;
+        }
+      }
+      const ramp = 1 / (sr * 0.025);
+      s.dropEnvL += (s.dropTargetL - s.dropEnvL) * ramp;
+      s.dropEnvR += (s.dropTargetR - s.dropEnvR) * ramp;
+      lastDrop = Math.min(s.dropEnvL, s.dropEnvR);
+      wetL = (wetL * s.dropEnvL) * s.dropEnvL + stepBiquad(s.dropLP[0], wetL) * s.dropEnvL * (1 - s.dropEnvL);
+      wetR = (wetR * s.dropEnvR) * s.dropEnvR + stepBiquad(s.dropLP[1], wetR) * s.dropEnvR * (1 - s.dropEnvR);
+
+      if (hissAmt > 0.005) {
+        // Its own noise on each side, swelling with the music.
+        const swell = hissG * (0.6 + Math.min(1.2, s.envHiss * 3));
+        wetL += stepBiquad(s.hissLP[0], stepBiquad(s.hissHP[0], nextRand(s))) * swell;
+        wetR += stepBiquad(s.hissLP[1], stepBiquad(s.hissHP[1], nextRand(s))) * swell;
+      }
+
+      if (nrMode > 0) {
+        s.envComp += (sigAbs - s.envComp) * (nrMode === 1 ? 0.004 : 0.0009);
+        const pump = nrMode === 1 ? (1 / (1 + s.envComp * 0.65)) : (0.45 + Math.min(1.6, s.envComp * 2.2));
+        wetL *= pump;
+        wetR *= pump;
+      }
+
+      wetL = cleanL + (wetL - cleanL) * s.degMix;
+      wetR = cleanR + (wetR - cleanR) * s.degMix;
+      dryL = cleanL + (dryL - cleanL) * s.degMix;
+      dryR = cleanR + (dryR - cleanR) * s.degMix;
+    }
+
+    let oL = dryL * mixDry + wetL * mixWet;
+    let oR = dryR * mixDry + wetR * mixWet;
+    // Output, then the safety limiter: dead straight up to 0.8, and never past 0.97.
+    s.outG += (outTo - s.outG) * softK;
+    oL = rail(oL * s.outG, 0.8, 0.17);
+    oR = rail(oR * s.outG, 0.8, 0.17);
+    output.left[i] = Number.isFinite(oL) ? oL : 0;
+    output.right[i] = Number.isFinite(oR) ? oR : 0;
+
+    // The screen's columns.
+    const mid = (output.left[i] + output.right[i]) * 0.5;
+    if (mid < s.colMin) s.colMin = mid;
+    if (mid > s.colMax) s.colMax = mid;
+    if (lastDrop < s.colDrop) s.colDrop = lastDrop;
+    if (++s.viewCount >= s.viewLen) {
+      s.viewMin[s.viewPos] = s.colMin;
+      s.viewMax[s.viewPos] = s.colMax;
+      s.viewDrift[s.viewPos] = lastDrift;
+      s.viewDrop[s.viewPos] = s.colDrop;
+      s.viewPos = (s.viewPos + 1) % s.viewMin.length;
+      s.viewCount = 0;
+      s.colMin = 1;
+      s.colMax = -1;
+      s.colDrop = 1;
+    }
+  }
+
+  s.sat4T = Math.max(blockSat4T, s.sat4T * 0.97);
+  s.sat8B = Math.max(blockSat8B, s.sat8B * 0.97);
+
+  // Evaluate exact EQ/filter frequency response curves once per block
+  const ebLC = c.eb_lowcut >= 0.5;
+  const ebEq = c.eb_eq_in >= 0.5;
+  for (let i = 0; i < s.curveBins; i++) {
+    const cw = s.cw[i], sw = s.sw[i], c2w = s.c2w[i], s2w = s.s2w[i];
+
+    const m4 = biquadMagSq(s.ftHP[0], cw, sw, c2w, s2w)
+      * biquadMagSq(s.ftLP[0], cw, sw, c2w, s2w)
+      * biquadMagSq(s.ftLow[0], cw, sw, c2w, s2w)
+      * biquadMagSq(s.ftMid[0], cw, sw, c2w, s2w)
+      * biquadMagSq(s.ftHigh[0], cw, sw, c2w, s2w);
+    s.curve4T[i] = Math.max(-24, Math.min(24, 10 * Math.log10(Math.max(1e-6, m4))));
+
+    let m8 = 1;
+    if (ebLC) {
+      m8 *= biquadMagSq(s.ebLC1[0], cw, sw, c2w, s2w) * biquadMagSq(s.ebLC2[0], cw, sw, c2w, s2w);
+    }
+    if (ebEq) {
+      m8 *= biquadMagSq(s.ebLow[0], cw, sw, c2w, s2w)
+        * biquadMagSq(s.ebLM[0], cw, sw, c2w, s2w)
+        * biquadMagSq(s.ebHM[0], cw, sw, c2w, s2w)
+        * biquadMagSq(s.ebHigh[0], cw, sw, c2w, s2w);
+    }
+    s.curve8B[i] = Math.max(-24, Math.min(24, 10 * Math.log10(Math.max(1e-6, m8))));
+
+    let mD = 1;
+    if (degOn) {
+      mD *= biquadMagSq(s.wearLP[0], cw, sw, c2w, s2w) * biquadMagSq(s.wearLP2[0], cw, sw, c2w, s2w) * biquadMagSq(s.wearHP[0], cw, sw, c2w, s2w);
+      if (leakAmt > 0.02) {
+        mD *= biquadMagSq(s.leakHP[0], cw, sw, c2w, s2w);
+      }
+    }
+    s.curveDeg[i] = Math.max(-24, Math.min(24, 10 * Math.log10(Math.max(1e-6, mD))));
+  }
+
+  for (let k = 0; k < 4; k++) {
+    s.showCharge[k] = s.capCharge[k];
+    s.showBurst[k] = s.capBurst[k];
+    s.capBurst[k] *= 0.97;   // slow enough for the page, which looks every 12 blocks or so
+  }
+  s.bangFlash *= 0.97;
+
+  s.lab.show("caps", { charge: s.showCharge, burst: s.showBurst });
+  s.lab.show("scope", {
+    viewMin: s.viewMin,
+    viewMax: s.viewMax,
+    viewDrift: s.viewDrift,
+    viewDrop: s.viewDrop,
+    viewPos: s.viewPos,
+    bang: s.bangFlash,
+    pre,
+    degOn,
+    dmg,
+    slow: isSlow,
+    nr: nrMode,
+    ftTrim: c.ft_trim,
+    ebTrim: c.eb_trim,
+    ebLC,
+    ebEq,
+    sat4T: s.sat4T,
+    sat8B: s.sat8B,
+    c4t: s.curve4T,
+    c8b: s.curve8B,
+    cDeg: s.curveDeg
+  });
+}
+</script>
+
+<!-- ===== NOTES =====
+  For whoever makes the plugin. Filled in when the sketch is finished.
+  What it is: Bad Channel, a dirty preamp and failing tape/capacitor degradation pedal.
+  Signal path, in order: Input > 4-Track preamp or 8-Bus preamp, or the 4-Track into the 8-Bus > Degrade (capacitors, then tape) > Degrade Mix > Output > safety limiter.
+  How it is played, and the controls that matter most: Preamp (CC 81), 4-Track Trim/EQ/Level (CC 21-26), 8-Bus Trim/EQ (CC 41-48), Degrade toggle (CC 84), Damage (CC 58), Bang (CC 87), Degrade Mix (CC 59), Output (CC 27), plus per-stage Flavour presets and Reset (CC 101-104).
+  What the plugin must do that this sketch can't (host tempo, longer recording, and so on): 4-Track is modelled by ear on a cassette 4-track recorder and 8-Bus by ear on a big 8-bus desk (neither is measured). All four clipping stages (two in each preamp) run at 4x: cubic interpolation up, 4th order Butterworth at 0.42 of the sample rate down. The ~10 ms Degrade tape delay is part of the sound and is not reported as plugin latency. Bang, 4-Track Reset, and 8-Bus Reset are momentary triggers and are not saved with a project. A Flavour sets its own preamp's controls when it is chosen (the tables are in WIRING), so loading a project must restore the knobs as saved and not apply the Flavour again. Bang does nothing while Degrade is off, because the capacitors are out of the path.
+  The Degrade faders do half their work by 30%: feel() in SOUND is the curve. A bang's choke and thump come after the tape drive, so Drive does not shrink it.
+  Preamp "4 > 8" is the two in series, 4-Track first, never in parallel. The feed between them is hotter than the 4-Track alone (LINK in SOUND), so the 8-Bus breaks up as well.
+  Gain staging: both Trims are 0 to 40 dB and level-matched at -12 dB peak with flat EQ, but the 8-Bus clips 10 dB later and harder. EQ In bypasses the filters only, so flat EQ is the same in or out.
+  Anything undecided: Whether the C++ needs a steeper anti-alias filter than the sketch's 4th order one.
+-->
+</body>
+</html>
