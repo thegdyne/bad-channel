@@ -59,7 +59,12 @@ public:
         const auto length = static_cast<std::size_t> (rate * 0.04) + 8;
         for (auto& side : sides)
         {
+            // The buffers are kept: process() calls this to recover, and must not free or allocate. At the same
+            // rate assign() reuses them; only a new rate, from the host's prepare, can grow them.
+            auto wet = std::move (side.wet), dry = std::move (side.dry);
             side = Side {};
+            side.wet = std::move (wet);
+            side.dry = std::move (dry);
             side.wet.assign (length, 0.0);
             side.dry.assign (length, 0.0);
             side.hissHigh.highPass1 (rate, 500.0);
