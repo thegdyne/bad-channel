@@ -28,6 +28,7 @@
     { "id": "damage", "name": "Damage", "kind": "continuous", "cc": 58 },
     { "id": "mix", "name": "Degrade Mix", "kind": "continuous", "cc": 59 },
     { "id": "output", "name": "Output", "kind": "continuous", "cc": 27 },
+    { "id": "input_level", "name": "Input", "kind": "continuous", "cc": 28 },
     { "id": "preamp", "name": "Preamp", "kind": "choice", "cc": 81, "options": ["4-Track", "8-Bus", "4 > 8"], "values": "pedal" },
     { "id": "noise_red", "name": "Noise Reduction", "kind": "choice", "cc": 85, "options": ["Off", "On", "Broken"], "values": "pedal" },
     { "id": "tape_speed", "name": "Tape Speed", "kind": "choice", "cc": 86, "options": ["Slow", "Fast"], "values": "pedal" },
@@ -43,6 +44,7 @@
     { "id": "ft_reset", "name": "4-Track Reset", "kind": "trigger", "cc": 102, "reaction": "momentary" },
     { "id": "eb_reset", "name": "8-Bus Reset", "kind": "trigger", "cc": 104, "reaction": "momentary" },
     { "id": "deg_reset", "name": "Degrade Reset", "kind": "trigger", "cc": 111, "reaction": "momentary" },
-    { "id": "fine", "name": "Fine", "kind": "toggle", "cc": 99, "reaction": "momentary" }
+    { "id": "fine", "name": "Fine", "kind": "toggle", "cc": 99, "reaction": "momentary" },
+    { "id": "input_mute", "name": "Input Mute", "kind": "toggle", "cc": 88 }
   ]
 }

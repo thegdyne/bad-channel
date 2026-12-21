@@ -60,6 +60,7 @@ It opens on the 4-track preamp with its EQ flat and Degrade off.
 
 ## The controls
 
+- **Input:** the level going into the preamp, with a **Mute** and a meter. At 0 dB the sound goes in as it came.
 - **Preamp:** 4-Track, 8-Bus, or 4 > 8 (one into the other).
 - **4-Track:** **Trim**, a three-band EQ (**Low**, **Mid** with **Mid Freq**, **High**), **Level**, and
   four **Flavours** (Neutral, Warm, Scoop, Fizz).

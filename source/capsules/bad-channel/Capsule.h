@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../library/rumination-lab/sound/Input.h"
 #include "Degrade.h"
 #include "Parameters.h"
 #include "Preamps.h"
@@ -13,7 +14,7 @@
 #include <span>
 #include <utility>
 
-// Bad Channel: one preamp, the other, or the first into the second (Preamps.h), then a failing tape machine with
+// Bad Channel: the library's input stage (Input and Mute), one preamp, the other, or the first into the second (Preamps.h), then a failing tape machine with
 // dying capacitors (Degrade.h), then Output and a safety limiter. The page is ui/index.html.
 namespace capsule
 {
@@ -61,7 +62,8 @@ struct Settings
 {
     PreampSettings preamps;
     DegradeSettings degrade;
-    double outputDb = 0.0;
+    double inputDb = 0.0, outputDb = 0.0;
+    bool muted = false;
     int ftFlavour = 0, ebFlavour = 0, degradeFlavour = 0;
     bool bang = false, ftReset = false, ebReset = false, degradeReset = false;
 };
@@ -121,6 +123,8 @@ public:
         s.degrade.damage = part (param::damage);
         s.degrade.mix = part (param::mix);
 
+        s.inputDb = number (param::input);
+        s.muted = isOn (param::inputMute);
         s.outputDb = number (param::output);
         s.ftFlavour = index (param::ftFlavour);
         s.ebFlavour = index (param::ebFlavour);
@@ -139,6 +143,7 @@ public:
         eb.start (settings.ebFlavour, settings.ebReset);
         worse.start (settings.degradeFlavour, settings.degradeReset);
         bangHeld = settings.bang;
+        input.prepare (rate, settings.inputDb, settings.muted);
         preamps.prepare (rate, settings.preamps);
         degrade.prepare (rate, settings.degrade, seed);
         output.to = dbToGain (settings.outputDb);
@@ -154,6 +159,7 @@ public:
     void process (float* left, float* right, int samples, const Settings& settings) noexcept
     {
         takePresses (settings);
+        input.set (settings.inputDb, settings.muted);
         output.to = dbToGain (settings.outputDb);
         auto peakLeft = 0.0f, peakRight = 0.0f;
         for (int i = 0; i < samples; ++i)
@@ -165,11 +171,8 @@ public:
                 degrade.control (settings.degrade);
                 showTick();
             }
-            const auto in = [] (float sample) {
-                const auto value = static_cast<double> (sample);
-                return isSane (value) ? std::clamp (value, -100.0, 100.0) : 0.0;
-            };
-            const auto sound = degrade.tick (preamps.tick ({ in (left[i]), in (right[i]) }));
+            const auto in = input.tick ({ left[i], right[i] });
+            const auto sound = degrade.tick (preamps.tick ({ static_cast<double> (in.left), static_cast<double> (in.right) }));
             const auto gain = output.tick (outputStep);
             auto outLeft = limit (sound.left * gain), outRight = limit (sound.right * gain);
             if (! (isSane (outLeft) && isSane (outRight)))
@@ -186,6 +189,7 @@ public:
         }
         if (std::exchange (failed, false))
             prepare (rate, settings);
+        input.publish();
         raise (shownPeaks[0], peakLeft);
         raise (shownPeaks[1], peakRight);
     }
@@ -235,6 +239,7 @@ public:
         // The output's peaks since the last call.
         const std::array peaks { shownPeaks[0].exchange (0.0f, std::memory_order_relaxed), shownPeaks[1].exchange (0.0f, std::memory_order_relaxed) };
         out ("out", peaks);
+        out ("in", input.takePeaks());
         const std::array rateNow { take (shownRate) };
         out ("rate", rateNow);
         out ("ftFlavours", ftFlavours);
@@ -367,6 +372,7 @@ private:
 
     std::uint32_t seed;
     double rate = 48000.0, outputStep = 0.004;
+    rumination::Input input;
     Preamps preamps;
     Degrade degrade;
     Glide output { 1.0, 1.0 };

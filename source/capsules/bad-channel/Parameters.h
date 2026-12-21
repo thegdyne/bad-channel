@@ -3,7 +3,7 @@
 #include "../../params/Params.h"
 
 // Bad Channel's parameters: every control on the page (ui/index.html). Most are the sketch's, with its ids, ranges
-// and CCs (handoff/sketch.html). Added since: FINE, the Tape and Caps switches, and Degrade's presets and Reset. A percentage is 0 to 100 here and 0 to 1 on the page,
+// and CCs (handoff/sketch.html). Added since: FINE, the Tape and Caps switches, Degrade's presets and Reset, and Input and Mute. A percentage is 0 to 100 here and 0 to 1 on the page,
 // which the plugin doesn't see: they exchange positions.
 namespace capsule::param
 {
@@ -33,6 +33,8 @@ inline constexpr params::FloatParameter capBangs { "cap_bangs", "Cap Bangs", 0.0
 inline constexpr params::FloatParameter damage { "damage", "Damage", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter mix { "mix", "Degrade Mix", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter output { "output", "Output", -24.0f, 12.0f, 0.0f, 1.0f, "dB", 1 };
+// The library's input stage. Added after 0.1.0, so its version hint is 2.
+inline constexpr params::FloatParameter input { "input_level", "Input", -24.0f, 12.0f, 0.0f, 1.0f, "dB", 2 };
 
 inline constexpr params::SteppedParameter preamp { "preamp", "Preamp", { "4-Track", "8-Bus", "4 > 8" }, 3, 0, 1 };
 inline constexpr params::SteppedParameter noiseRed { "noise_red", "Noise Reduction", { "Off", "On", "Broken" }, 3, 0, 1 };
@@ -54,13 +56,14 @@ inline constexpr params::BoolParameter ebReset { "eb_reset", "8-Bus Reset", fals
 inline constexpr params::BoolParameter degradeReset { "deg_reset", "Degrade Reset", false, 1 };
 // Held: CCs move knobs finely, as Shift does a drag.
 inline constexpr params::BoolParameter fine { "fine", "Fine", false, 1 };
+inline constexpr params::BoolParameter inputMute { "input_mute", "Input Mute", false, 2 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
     &ftTrim, &ftLow, &ftMid, &ftMidFreq, &ftHigh, &ftLevel,
     &ebTrim, &ebLow, &ebLoMid, &ebLoMidFreq, &ebHiMid, &ebHiMidFreq, &ebHiMidWidth, &ebHigh,
-    &tapeDrive, &tapeWear, &tapeDrift, &tapeDropout, &tapeHiss, &capLeak, &capBangs, &damage, &mix, &output
+    &tapeDrive, &tapeWear, &tapeDrift, &tapeDropout, &tapeHiss, &capLeak, &capBangs, &damage, &mix, &output, &input
 };
 inline constexpr std::array stepped { &preamp, &noiseRed, &tapeSpeed, &ftFlavour, &ebFlavour, &degradeFlavour };
-inline constexpr std::array bools { &ebLowCut, &ebEqIn, &degrade, &tapeOn, &capsOn, &bang, &ftReset, &ebReset, &degradeReset, &fine };
+inline constexpr std::array bools { &ebLowCut, &ebEqIn, &degrade, &tapeOn, &capsOn, &bang, &ftReset, &ebReset, &degradeReset, &fine, &inputMute };
 }

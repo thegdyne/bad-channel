@@ -336,3 +336,21 @@ TEST_CASE ("A Flavour sets its preamp's knobs once, and Reset puts them back", "
     rig.settings.ftReset = false;
     CHECK (moves().empty());
 }
+
+TEST_CASE ("Input sets how hard the preamp is driven, and Mute silences it", "[capsule]")
+{
+    auto settings = with (Which::eightBus, 0.0);
+    const auto asItCame = Rig { settings }.play (0.5, 0.05).level;
+    settings.inputDb = 12.0;
+    const auto louder = Rig { settings }.play (0.5, 0.05).level;
+    CHECK (std::abs (decibels (louder, asItCame) - 12.0) < 0.5);
+
+    Rig rig { settings };
+    rig.play (0.5, 0.05);
+    rig.settings.muted = true;
+    rig.play (0.5, 0.05);
+    CHECK (rig.play (0.1, 0.05).peak < 0.001f);
+    rig.settings.muted = false;
+    rig.play (0.5, 0.05);
+    CHECK (std::abs (decibels (rig.play (0.5, 0.05).level, louder)) < 0.5);
+}
