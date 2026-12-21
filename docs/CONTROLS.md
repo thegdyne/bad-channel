@@ -36,6 +36,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Damage | `damage` | Knob | 0 to 100 % | 50 % |
 | Degrade Mix | `mix` | Knob | 0 to 100 % | 100 % |
 | Output | `output` | Knob | -24 to 12 dB | 0 dB |
+| Input | `input_level` | Knob | -24 to 12 dB | 0 dB |
 | Preamp | `preamp` | Steps | 4-Track, 8-Bus, 4 > 8 | 4-Track |
 | Noise Reduction | `noise_red` | Steps | Off, On, Broken | Off |
 | Tape Speed | `tape_speed` | Steps | Slow, Fast | Fast |
@@ -52,3 +53,4 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | 8-Bus Reset | `eb_reset` | Switch | Off, On | Off |
 | Degrade Reset | `deg_reset` | Switch | Off, On | Off |
 | Fine | `fine` | Switch | Off, On | Off |
+| Input Mute | `input_mute` | Switch | Off, On | Off |
