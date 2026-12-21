@@ -5,6 +5,8 @@ channel, a big 8-bus desk's open one, or run the first into the second. Then, if
 a failing tape machine with dying capacitors: wobble, hiss, dropouts and bangs, all moved by chaos, never
 by an LFO.
 
+![The Bad Channel panel](docs/images/panel.png)
+
 For macOS (AU and VST3), Windows and Linux (VST3 and a standalone app). Free and open source.
 
 ## Install
