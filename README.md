@@ -39,7 +39,7 @@ WebView2, which Windows 11 includes.
 From the [latest release](https://github.com/thegdyne/bad-channel/releases/latest):
 
 - **Ubuntu and Mint:** install the `.deb`, which has the standalone app and the VST3:
-  `sudo apt install ./bad-channel_0.1.0_amd64.deb`
+  `sudo apt install ./bad-channel_0.1.0-2_amd64.deb`
 - **Other systems, for Bitwig and the like:** unpack the VST3 into `~/.vst3`:
   `mkdir -p ~/.vst3 && tar -xzf bad-channel-0.1.0-vst3-linux.tar.gz -C ~/.vst3`.
   The window needs WebKitGTK 4.1 (`webkit2gtk4.1` on Fedora).
