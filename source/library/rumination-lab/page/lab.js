@@ -706,5 +706,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  return { control, controls, picture, inTurn, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();
