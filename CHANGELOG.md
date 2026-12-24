@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
+- **Light on Linux:** the panel is drawn with far less work. On Linux it could lag, and take most of a processor core.
 Projects saved with 0.1.0 open as they were: Input starts at 0 dB with Mute off.
 
 - **Input:** a level, a Mute and a meter at the top left, before the preamp. CC 28 and CC 88.

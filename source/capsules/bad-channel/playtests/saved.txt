@@ -1,0 +1,4 @@
+# These are presses: each sets knobs, and the knobs are what a project keeps (notSaved in Capsule.h).
+not saved Degrade Preset
+not saved 4-Track Flavour
+not saved 8-Bus Flavour

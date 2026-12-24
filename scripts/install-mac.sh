@@ -15,7 +15,7 @@ set -euo pipefail
 # VERSION say, written out because the script runs on its own. Set VERSION for each release.
 REPO="thegdyne/bad-channel"
 PRODUCT_NAME="Bad Channel"
-VERSION="0.1.0"
+VERSION="0.1.1"
 AU_CODES="aumf BdCh Rmlb"   # type, plugin, manufacturer
 
 main() {
