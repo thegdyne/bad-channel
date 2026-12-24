@@ -691,16 +691,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
-  // Once a screen frame at most, after a control or the sound has changed.
-  let waiting = false;
+  // After a control or the sound has changed. The screen and the capacitors each in a turn of their own (Lab.inTurn): drawn
+  // in the same frame, WebKitGTK repaints all of the panel between them.
+  const capRow = document.getElementById("capRow");
   function redraw() {
-    if (waiting) return;
-    waiting = true;
-    requestAnimationFrame(() => {
-      waiting = false;
-      drawDisplay(sceneNow());
-      caps.forEach((cap, i) => cap.show(heard.charge[i], heard.burst[i]));
-    });
+    Lab.inTurn(scopeCanvas, () => drawDisplay(sceneNow()));
+    Lab.inTurn(capRow, () => caps.forEach((cap, i) => cap.show(heard.charge[i], heard.burst[i])));
   }
   Object.values(c).forEach(control => control.valueChangedEvent.addListener(redraw));
   redraw();
