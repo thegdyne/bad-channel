@@ -129,12 +129,15 @@ window.Lab = (() => {
   // the screen (a canvas in .display) one time and one section (.pane, .plate, .well, the header) the next, each in its
   // turn. draw() returns false when nothing had changed, and the next section has the turn. Elsewhere it is drawn straight away.
   // Such a page has the class lab-light, which also takes the widest shadows off (lab.css). scripts/weight.sh measures it.
-  const takesTurns = /Linux/.test(navigator.userAgent), waiting = new Map();
+  // With PLUGIN_PANEL_GPU set, the plugin says the card is on (panelCard) and it draws as elsewhere, every frame.
+  // turnMs is how often a turn comes round, there and in eachFrame.
+  const onLinux = /Linux/.test(navigator.userAgent), card = !!window.__JUCE__?.initialisationData?.panelCard?.[0];
+  const takesTurns = onLinux && !card, waiting = new Map(), turnMs = 28;
   let turning = false, screenLast = false;
   document.documentElement.classList.toggle("lab-light", takesTurns);
   let lastTurn = 0;
   function nextTurn(now) {
-    if (now - lastTurn < 28) return requestAnimationFrame(nextTurn);
+    if (now - lastTurn < turnMs) return requestAnimationFrame(nextTurn);
     lastTurn = now;
     const isScreen = el => el.matches(".display canvas"), take = el => { const draw = waiting.get(el); waiting.delete(el); return draw() !== false; };
     const screen = [...waiting.keys()].find(isScreen);
