@@ -25,8 +25,10 @@ macOS will block it until you clear that.
 
 ### Windows 10 or 11, 64-bit
 
+Windows is still on 0.1.0, which has no Input or Mute.
+
 1. Download the Windows zip from the
-   [latest release](https://github.com/thegdyne/bad-channel/releases/latest). Right-click it,
+   [0.1.0 release](https://github.com/thegdyne/bad-channel/releases/tag/v0.1.0). Right-click it,
    Properties, tick Unblock, then extract it.
 2. Copy `Bad Channel.vst3` into `C:\Program Files\Common Files\VST3` and rescan in your DAW, or
    run `Bad Channel.exe` on its own.
