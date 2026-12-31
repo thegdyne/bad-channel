@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Linux:** a message to the panel is always sent whole. One cut short could kill the panel.
+
 ## 0.1.1
 
 Projects saved with 0.1.0 open as they were: Input starts at 0 dB with Mute off.
